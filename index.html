@@ -8877,13 +8877,35 @@ window._sayeghRenderMoon = function(){
         chosen.lat=lat; chosen.lng=lng; chosen.name=name||'';
         if(coordsEl) coordsEl.textContent='المدينة: '+(name||'')+' — '+lat+' ، '+lng;
       }
+      async function searchPost(q){
+        var payload={cityName:q};
+        var capReason='';
+        try{
+          if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.CapacitorHttp){
+            var r=await window.Capacitor.Plugins.CapacitorHttp.post({url:URL_SEARCH, headers:{'Content-Type':'application/json; charset=utf-8'}, data:payload});
+            if(r && r.status>=200 && r.status<300 && r.data!=null){
+              var j1=(typeof r.data==='string') ? (function(){ try{ return JSON.parse(r.data); }catch(e){ return r.data; } })() : r.data;
+              return {ok:true, json:j1};
+            }
+            capReason='CapacitorHttp HTTP '+(r?r.status:0);
+          }
+        }catch(e){ capReason='CapacitorHttp: '+(e&&e.message?e.message:String(e)); }
+        try{
+          var res=await fetch(URL_SEARCH,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify(payload)});
+          var txt2=await res.text();
+          var j2=null; try{ j2=JSON.parse(txt2); }catch(e){ j2=txt2; }
+          if(!res.ok) return {ok:false, reason:(capReason?capReason+' | ':'')+'fetch HTTP '+res.status};
+          return {ok:true, json:j2};
+        }catch(e){ return {ok:false, reason:(capReason?capReason+' | ':'')+'تعذر الاتصال: '+(e&&e.message?e.message:String(e))}; }
+      }
       async function doSearchCountry(){
         var q=inpCountryEl?inpCountryEl.value.trim():'';
         if(!q||q.length<2){return;}
         if(countryLoaderEl) countryLoaderEl.style.display='block';
         try{
-          var res=await fetch(URL_SEARCH,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({cityName:q})});
-          var text=await res.text(); var j=JSON.parse(text);
+          var sr=await searchPost(q);
+          if(!sr.ok){ if(countryLoaderEl) countryLoaderEl.style.display='none'; setStatus('فشل البحث: '+(sr.reason||'فشل الجلب')); if(searchListCountryEl) searchListCountryEl.innerHTML='<li style="padding:10px 12px">فشل البحث: '+(sr.reason||'فشل الجلب')+'</li>'; return; }
+          var j=sr.json;
           if(countryLoaderEl) countryLoaderEl.style.display='none';
           if(searchListCountryEl) searchListCountryEl.innerHTML='';
           if(j.d&&j.d.length>0){
@@ -8901,15 +8923,16 @@ window._sayeghRenderMoon = function(){
           } else {
             if(searchListCountryEl) searchListCountryEl.innerHTML='<li style="padding:10px 12px">لا توجد نتائج.</li>';
           }
-        }catch(err){ if(countryLoaderEl) countryLoaderEl.style.display='none'; }
+        }catch(err){ if(countryLoaderEl) countryLoaderEl.style.display='none'; setStatus('فشل البحث: '+(err&&err.message?err.message:String(err))); }
       }
       async function doSearchCity(){
         var q=inpEl?inpEl.value.trim():'';
         if(!q||q.length<2){return;}
         if(loaderEl) loaderEl.style.display='block';
         try{
-          var res=await fetch(URL_SEARCH,{method:'POST',headers:{'Content-Type':'application/json; charset=utf-8'},body:JSON.stringify({cityName:q})});
-          var text=await res.text(); var j=JSON.parse(text);
+          var sr2=await searchPost(q);
+          if(!sr2.ok){ if(loaderEl) loaderEl.style.display='none'; setStatus('فشل البحث: '+(sr2.reason||'فشل الجلب')); if(searchListEl) searchListEl.innerHTML='<li style="padding:10px 12px">فشل البحث: '+(sr2.reason||'فشل الجلب')+'</li>'; return; }
+          var j=sr2.json;
           if(loaderEl) loaderEl.style.display='none';
           if(searchListEl) searchListEl.innerHTML='';
           if(j.d&&j.d.length>0){
@@ -8944,7 +8967,7 @@ window._sayeghRenderMoon = function(){
           } else {
             if(searchListEl) searchListEl.innerHTML='<li style="padding:10px 12px">لا توجد نتائج.</li>';
           }
-        }catch(err){ if(loaderEl) loaderEl.style.display='none'; }
+        }catch(err){ if(loaderEl) loaderEl.style.display='none'; setStatus('فشل البحث: '+(err&&err.message?err.message:String(err))); }
       }
       if(searchCountryBtn) searchCountryBtn.addEventListener('click',doSearchCountry);
       if(inpCountryEl) inpCountryEl.addEventListener('keydown',function(ev){ if(ev.key==='Enter'){ ev.preventDefault(); doSearchCountry(); } });
@@ -8959,9 +8982,11 @@ window._sayeghRenderMoon = function(){
           navigator.geolocation.getCurrentPosition(function(pos){
             var la=pos.coords.latitude, lo=pos.coords.longitude;
             chosen.city='موقع GPS';
+            setCountry('موقع GPS');
             setCoords(la,lo,'موقع GPS');
             if(inpEl) inpEl.value='موقع GPS';
-            setStatus('تم جلب إحداثيات GPS.');
+            if(inpCountryEl) inpCountryEl.value='موقع GPS';
+            setStatus('تم جلب إحداثيات GPS. الدولة والمدينة: موقع GPS.');
           }, function(err){
             setStatus('تعذر جلب GPS: '+(err&&err.message?err.message:String(err)));
           });
