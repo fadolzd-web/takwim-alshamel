@@ -39,7 +39,7 @@
       try{
         var Prefs = (window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences) ? window.Capacitor.Plugins.Preferences : null;
         if(Prefs){
-          var _keys = ['liveBoxActive','_selectedSayeghCode','_prayer_default_city_v3'];
+          var _keys = ['liveBoxActive'];
           for(var _i=0;_i<_keys.length;_i++){
             try{
               var _k = _keys[_i];
@@ -51,16 +51,14 @@
           }
         }
         try{
-          if(!localStorage.getItem('liveBoxActive') && !localStorage.getItem('_selectedSayeghCode') && !localStorage.getItem('_first_run_done')){
+          if(!localStorage.getItem('liveBoxActive') && !localStorage.getItem('_first_run_done')){
             localStorage.setItem('liveBoxActive','najaf');
-            localStorage.setItem('_selectedSayeghCode','107');
-            localStorage.setItem('_prayer_default_city_v3','107');
             localStorage.setItem('_first_run_done','1');
           } else if(!localStorage.getItem('_first_run_done')){
             localStorage.setItem('_first_run_done','1');
           }
         }catch(e){}
-        try{ var _c = localStorage.getItem('_selectedSayeghCode'); if(_c) window._selectedSayeghCode = _c; }catch(e){}
+        try{ window._selectedSayeghCode=''; }catch(e){}
         try{ if(window.updateCityInDate) window.updateCityInDate(); }catch(e){}
         try{ if(window._updateCityHeader) window._updateCityHeader(); }catch(e){}
       }catch(e){}
@@ -90,65 +88,14 @@
 <head>
 
 <script>try{document.documentElement.lang="ar";document.documentElement.dir="rtl";}catch(e){}</script>
-<script id="PRO-NAJAF-107-ROOT-FIX">
-(function(){
-  const NAJAF_CODE='107';
-  const NAJAF_CITY={name:'النجف الأشرف',code:'107',country:'العراق',lat:31.9996,lng:44.3143};
-  console.log('🔧 PRO FIX: Najaf 107 root');
-
-  try{
-    // إصلاح مصفوفة المدن
-    let cityKeys = ['sayegh_dynamic_cities_v3','taqweem_user_cities','USER_CITIES_KEY'];
-    cityKeys.forEach(ck=>{
-      try{
-        let raw = localStorage.getItem(ck);
-        if(!raw){
-          if(ck==='sayegh_dynamic_cities_v3') localStorage.setItem(ck, JSON.stringify([NAJAF_CITY]));
-          return;
-        }
-        let arr = JSON.parse(raw);
-        if(Array.isArray(arr)){
-          // الخطوة 5 - الكويت 1 مدينة حقيقية، لا تحذفها. الافتراضي النجف 107 أولا، والكويت تبقى.
-          if(!arr.some(c=>String(c.code)===NAJAF_CODE)){
-            // أضف النجف أولاً، وحافظ على الكويت وباقي المدن
-            arr.unshift(NAJAF_CITY);
-            localStorage.setItem(ck, JSON.stringify(arr));
-          } else if(String(arr[0].code)!==NAJAF_CODE){
-            // النجف موجود لكن ليس أولا - انقله أولا، وحافظ على الكويت والباقي
-            var _n = arr.filter(function(c){return String(c.code)===NAJAF_CODE;})[0];
-            var _rest = arr.filter(function(c){return String(c.code)!==NAJAF_CODE;});
-            localStorage.setItem(ck, JSON.stringify([_n].concat(_rest)));
-          }
-        }
-      }catch(e){}
-    });
-    /* الخطوة 15: انشال الكتابة المتزامنة للنجف من هون - كانت تسكر باب الاسترجاع قبل ما Preferences يرجع. الافتراضي هلأ بيد _restoreCityFromPrefs بس، بعد ما يجرب يرجع الكويت أو أي مدينة محفوظة. */
-    try{ if(window._restoreCityFromPrefs) window._restoreCityFromPrefs(); }catch(e){}
-  }catch(e){}
-
-  // 3- جعل MASTER_CITIES نفسه يبدأ بالنجف - هذا هو الجذر
-  window.MASTER_CITIES = [NAJAF_CITY];
-  window._masterCitiesCache = [NAJAF_CITY];
-  window._sayeghCities = [NAJAF_CITY];
-  window._selectedSayeghCode = (function(){ try{ return localStorage.getItem('_selectedSayeghCode')||NAJAF_CODE; }catch(e){ return NAJAF_CODE; } })();
-
-  // 5- تسريع الفتح: تأخير أي اتصال ثقيل حتى بعد 4 ثواني
-  window._FAST_OPEN = true;
-})();
-</script>
+<script>window._FAST_OPEN=true;</script>
 
 <script>
 (function(){
  try{
-  var FINAL={hd:28,hm:2,hy:1448,hmn:"صفر المظفر",dt:"28 صفر المظفر 1448 هـ",len:30,finalStr:"28 صفر المظفر 1448 هـ",hmName:"صفر المظفر"};
-  try{
-   var existing = localStorage.getItem('taqweem_final_unified');
-   if(!existing){
-    localStorage.setItem('taqweem_final_unified',JSON.stringify(FINAL));
-   }else{
-    try{ FINAL = JSON.parse(existing); }catch(e){ localStorage.setItem('taqweem_final_unified',JSON.stringify(FINAL)); }
-   }
-  }catch(e){}
+  var FINAL=null;
+  try{ var existing = localStorage.getItem('taqweem_final_unified'); if(existing){ try{ FINAL = JSON.parse(existing); }catch(e){ FINAL=null; } } }catch(e){}
+  if(!FINAL) FINAL={hd:0,hm:0,hy:0,hmn:"",dt:"تعذر الجلب - قاعدة نجومي",len:0,finalStr:"تعذر الجلب",hmName:""};
   window.FINAL_HIJRI=FINAL;
   /* v4: toWesternDigits القانوني في الأعلى (سطر 9) - حُذف التكرار */
   window.wd=window.toWesternDigits;
@@ -189,11 +136,11 @@
   };
 
   window.In=function(n){return n;};
-  window.getFinalHijriForDate=function(){return window.FINAL_HIJRI;};
-  window.ka=function(){return window.FINAL_HIJRI.finalStr;};
-  window.getFinalHijri=function(){return window.FINAL_HIJRI;};
-  window.getSayeghHijri=function(){return window.FINAL_HIJRI;};
-  window.getSayeghHijriPure=function(){return window.FINAL_HIJRI;};
+  window.getFinalHijriForDate=function(){ try{ var _a=window._dbHijriAnchorForToday?window._dbHijriAnchorForToday():null; if(_a) return _a; }catch(e){} return window.FINAL_HIJRI; };
+  window.ka=function(){ try{ var _a2=window._dbHijriAnchorForToday?window._dbHijriAnchorForToday():null; if(_a2) return _a2.finalStr; }catch(e){} return window.FINAL_HIJRI.finalStr; };
+  window.getFinalHijri=function(){ try{ var _a3=window._dbHijriAnchorForToday?window._dbHijriAnchorForToday():null; if(_a3) return _a3; }catch(e){} return window.FINAL_HIJRI; };
+  window.getSayeghHijri=function(){ try{ var _a4=window._dbHijriAnchorForToday?window._dbHijriAnchorForToday():null; if(_a4) return _a4; }catch(e){} return window.FINAL_HIJRI; };
+  window.getSayeghHijriPure=function(){ try{ var _a5=window._dbHijriAnchorForToday?window._dbHijriAnchorForToday():null; if(_a5) return _a5; }catch(e){} return window.FINAL_HIJRI; };
  }catch(e){}
 })();
 </script>
@@ -284,7 +231,7 @@ html,body{background:#0a1f14;margin:0;padding:0;min-height:100vh}
  }catch(e){}
  
  // 4. fallback ديناميكي
- window.getFallbackHijri=function(){ try{ let h=window.getFinalHijri?window.getFinalHijri():null; if(h) return h.finalStr; }catch{} return '28 صفر 1448 هـ'; };
+ window.getFallbackHijri=function(){ try{ let h=window.getFinalHijri?window.getFinalHijri():null; if(h) return h.finalStr; }catch{} return 'تعذر الجلب'; };
  // 6. تنظيف deletedIds
  try{
   let del=localStorage.getItem('deletedIds_v2');
@@ -364,8 +311,8 @@ html,body{background:#0a1f14;margin:0;padding:0;min-height:100vh}
 try{
  window.In = function(n,e){return n;};
  window.Sa = function(n){let FINAL=null;try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){} return FINAL?{hy:FINAL.hy,hm:FINAL.hm,hd:FINAL.hd}:null;};
- window._i = function(n){let FINAL=null;try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){} if(!FINAL)FINAL={hd:28,hm:2,hy:1448,hmn:"صفر المظفر"}; return {hy:FINAL.hy,hm:FINAL.hm,hd:FINAL.hd,hmName:FINAL.hmn};};
- window.ka = function(n){let FINAL=null;try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){} return FINAL?FINAL.dt:"28 صفر المظفر 1448 هـ";};
+ window._i = function(n){let FINAL=null;try{if(window._dbHijriAnchorForToday)FINAL=window._dbHijriAnchorForToday();}catch(e){} if(!FINAL){try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){}} if(!FINAL)FINAL={hd:0,hm:0,hy:0,hmn:""}; return {hy:FINAL.hy,hm:FINAL.hm,hd:FINAL.hd,hmName:FINAL.hmn};};
+ window.ka = function(n){let FINAL=null;try{if(window._dbHijriAnchorForToday)FINAL=window._dbHijriAnchorForToday();}catch(e){} if(!FINAL){try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){}} return FINAL?FINAL.dt:"تعذر الجلب";};
  window.$r = function(n){try{return n.toLocaleDateString("ar-LB");}catch{return "";}};
  window.$e = function(n,e,r){let FINAL=null;try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){} let base=new Date(); return new Date(base.getFullYear(),base.getMonth(),base.getDate()-(FINAL?FINAL.hd-(r||1):0));};
  window.ir = function(n){try{return{day:n.getDate(),month:n.getMonth()+1};}catch{return{day:1,month:1}};};
@@ -477,8 +424,8 @@ try{
 </style>
 
 <script>/* v21: cities.json كامل 2439 من قاعدة الصايغ الكاملة مباشرة + شيل تكرار 950-960 + كاش v2 ليجيب الجديد | v20: تشك بوكس تلقائي جنب البحث + دبوس يجيب بيانات + حذف التلميحات | v19: قاعدة المدن خارج الكود - cities.json هو المصدر، وهيدي بس نسخة احتياطية أوفلاين 7 مدن */
-window.MASTER_CITIES_FALLBACK=[{"name":"النجف الأشرف","code":"107","lat":32.026,"lng":44.346,"tz":3,"country_ar":"العراق"},{"name":"بيروت","code":"236","lat":33.889,"lng":35.494,"tz":2,"country_ar":"لبنان"},{"name":"بنت جبيل","code":"277","lat":33.11666667,"lng":35.43333333,"tz":2,"country_ar":"لبنان"},{"name":"كربلاء","code":"888","lat":32.616,"lng":44.025,"tz":3,"country_ar":"العراق"},{"name":"بغداد","code":"2341","lat":33.315,"lng":44.393,"tz":3,"country_ar":"العراق"},{"name":"قم","code":"1586","lat":34.64,"lng":50.876,"tz":4,"country_ar":"إيران"},{"name":"مشهد","code":"1185","lat":36.316,"lng":59.568,"tz":4,"country_ar":"إيران"}];
-window.MASTER_CITIES=window.MASTER_CITIES_FALLBACK.slice();</script></head>
+window.MASTER_CITIES_FALLBACK=[];
+window.MASTER_CITIES=[];</script></head>
 
 <body dir="rtl" lang="ar">
  <div id="root"></div>
@@ -534,22 +481,11 @@ window.MASTER_CITIES=window.MASTER_CITIES_FALLBACK.slice();</script></head>
   /* الخطوة 15: مصدر واحد لاسم المدينة - liveBoxActive هو الحاسم، متل getExpectedCityName. قبل كان هون بيقرا الكود بس وبيتجاهل البوكس، فكان يختلف عن الهيدر التاني. */
   window.getTaqCityDisplayName = function(){
     try{
+      try{ var _db=window._taqwimDB; if(_db && _db.getActive){ var _a=_db.getActive(); if(_a && _a.city) return cleanCityName(_a.city); } }catch(e){}
+      try{ var _pinRaw=localStorage.getItem('_prayer_nojumi_pin_v1'); if(_pinRaw){ var _pin=JSON.parse(_pinRaw); if(_pin && _pin.name) return cleanCityName(_pin.name); } }catch(e){}
       var active = 'najaf';
       try{ if(window._getActiveBox) active = window._getActiveBox(); else active = localStorage.getItem('liveBoxActive')||'najaf'; }catch(e){}
-      if(active==='najaf'){
-        if(window.NAJAF_CITY && window.NAJAF_CITY.name) return cleanCityName(window.NAJAF_CITY.name);
-        return 'النجف الأشرف';
-      }
-      var code = null;
-      try{ code = localStorage.getItem('_selectedSayeghCode') || localStorage.getItem('_prayer_default_city_v3') || ''; }catch(e){}
-      var list = (window.MASTER_CITIES && window.MASTER_CITIES.length>0) ? window.MASTER_CITIES : (window.MASTER_CITIES_FALLBACK||[]);
-      if(code){
-        for(var i=0;i<list.length;i++){
-          if(String(list[i].code)===String(code)) return cleanCityName(list[i].name);
-        }
-      }
-      if(window.NAJAF_CITY && window.NAJAF_CITY.name) return cleanCityName(window.NAJAF_CITY.name);
-      if(list.length>0) return cleanCityName(list[0].name);
+      if(active==='najaf') return 'النجف الأشرف';
       return 'النجف الأشرف';
     }catch(e){ return 'النجف الأشرف'; }
   };
@@ -749,9 +685,8 @@ Error generating stack: `+u.message+`
  try{ if(window._notify) window._notify(o.title,`سيتم تذكيرك قبل يوم من ${o.title}`); else new Notification(o.title,{body:`سيتم تذكيرك قبل يوم من ${o.title}`}); }catch{}
 },
 
-Ka=(o)=>{let f=o.ownerGroupId??15;Tl(o),Ui(!1);let k=o.aamal||[],z=o.aamalEnabled!==!1;Ln({title:o.title,day:o.day,month:o.month,type:o.type,strength:o.strength,strengthDisplay:o.strength==="رواية"?"على رواية ذكرها المؤرخون":o.strength,ownerGroupId:o.ownerGroupId??f,desc:o.desc,source:o.source||"",aamalEnabled:z,aamalList:k.length>0?k:Ca(o).aamal||[]}),wt(""),Nt(""),ar(!0)},Za=()=>{Tl(null),Ui(!0),Ln({title:"",day:v||1,month:p||1,type:"event",strength:"مشهورة",strengthDisplay:"مشهورة",ownerGroupId:15,desc:"",source:"",aamalEnabled:!0,aamalList:[]}),wt(""),Nt(""),ar(!0)},nd=()=>{if(!K.title.trim()){T("العنوان مطلوب");return}if(K.day<1||K.day>30){T("اليوم يجب أن يكون بين 1 و 30");return}let o=K.strengthDisplay==="صحيحة"?"صحيحة":K.strengthDisplay==="مشهورة"?"مشهورة":"رواية",f={id:Va?Va.id:Math.max(0,...ki.map((k)=>k.id),...Qr.map((k)=>k.id))+1,day:K.day,month:K.month,title:K.title.trim(),type:K.type,strength:o,desc:K.desc.trim()||"مناسبة شيعية",source:K.source.trim(),ownerGroupId:K.ownerGroupId};if(K.aamalEnabled)if(K.aamalList&&K.aamalList.length>0)f.aamal=K.aamalList,f.aamalSource=K.source||"محرر يدوياً",f.aamalEnabled=!0;else{let k=Ca(f);f.aamal=k.aamal,f.aamalSource=k.aamalSource,f.aamalEnabled=!0}else f.aamal=[],f.aamalEnabled=!1;if(Kl)Qe((k)=>[...k,f]),T("تمت إضافة المناسبة ✓");else Qe((k)=>{if(k.find(($)=>$.id===f.id))return k.map(($)=>$.id===f.id?f:$);return[...k,f]}),T("تم تحديث المناسبة ✓");ar(!1),Tl(null)},ed=(o)=>{if(!confirm(`هل أنت متأكد من حذف ${o.title}؟`))return;Ri((f)=>f.includes(o.id)?f:[...f,o.id]),Qe((f)=>f.filter((k)=>k.id!==o.id)),T(`تم حذف ${o.title} ✓`)},ah=(o)=>{let f=Math.max(0,...ki.map((z)=>z.id),...Qr.map((z)=>z.id))+1,k={...o,id:f,title:o.title+" (نسخة)"};Qe((z)=>[...z,k]),T("تم نسخ المناسبة ✓")},Ki=(o,f)=>{let k=f.includes("صحيحة")?"صحيحة":f.includes("مشهورة")?"مشهورة":"رواية",$={...o,strength:k};Qe((g)=>{if(g.find((F)=>F.id===o.id))return g.map((F)=>F.id===o.id?$:F);return[...g,$]}),T(`تم تغيير القوة إلى ${k} ✓`)},rd=()=>{ try{ var base=(window.getTaqData&&window.getTaqData())||window.__TAQ_DATA__||{events:[],sections:[],aamalByDate:{},shortcuts:[]}; var customEvents=JSON.parse(localStorage.getItem('customEvents_v2')||'[]'); var deletedIds=JSON.parse(localStorage.getItem('deletedIds_v2')||'[]'); var customGroups=JSON.parse(localStorage.getItem('customOwnerGroups_v2')||'[]'); var delSet=new Set(deletedIds); var map=new Map(); (base.events||[]).forEach(function(e){ if(!delSet.has(e.id)) map.set(e.id,e); }); customEvents.forEach(function(e){ if(!delSet.has(e.id)) map.set(e.id,e); }); var mergedEvents=Array.from(map.values()); var mergedSections=(customGroups&&customGroups.length>0)?customGroups:(base.sections||[]); var out={version:(base.version||1)+1,lastUpdate:new Date().toISOString().slice(0,10),sections:mergedSections,events:mergedEvents,aamalByDate:base.aamalByDate||{},shortcuts:base.shortcuts||[]}; try{ localStorage.setItem('taq_data_cache_v1', JSON.stringify(out)); }catch(e){} var blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json;charset=utf-8'}); var url=URL.createObjectURL(blob); var a=document.createElement('a'); a.href=url; a.download='taq-data.json'; a.click(); URL.revokeObjectURL(url); T('تم تصدير taq-data.json ✅ '+mergedEvents.length+' مناسبة'); }catch(e){ alert('خطأ: '+e.message); } },Wl=()=>{return cr&&cr.length>0?cr:Aa},td=()=>{if(!Fi.trim()){T("اسم القسم مطلوب");return}let o=Wl(),k={id:Math.max(0,...o.map(($)=>$.id))+1,label:Fi.trim(),icon:Fa.trim()||"\uD83D\uDCC1"},z=[...o,k];St(z),Li((f)=>{let s=new Set(f);s.add(k.id);return s}),Ia(""),Ba("\uD83D\uDCC1"),T(`تمت إضافة القسم ${k.label} ✓`)},ld=(o)=>{if(o<=37){if(!confirm("هذا قسم أساسي، هل تريد حذفه؟ سيتم نقل مناسباته إلى مناسبات عامة."))return}let k=Wl().filter((z)=>z.id!==o);St(k),Qe((z)=>z.map(($)=>$.ownerGroupId===o?{...$,ownerGroupId:15}:$)),T("تم حذف القسم ✓")},ud=(o)=>{Oi(o.id),Qi(o.label),Ii(o.icon)},id=()=>{if(!$i)return;if(!Vi.trim()){T("الاسم مطلوب");return}let f=Wl().map((k)=>k.id===$i?{...k,label:Vi.trim(),icon:Qa.trim()||"\uD83D\uDCC1"}:k);St(f),Oi(null),Qi(""),Ii(""),T("تم تعديل القسم ✓")},Wa=(o,f)=>{let k=Wl(),z=k.findIndex((F)=>F.id===o);if(z===-1)return;let $=z+f;if($<0||$>=k.length)return;let g=[...k],[L]=g.splice(z,1);g.splice($,0,L),St(g)},od=(o)=>{Pt(!1),Tl(null),Ui(!0),Ln({title:"",day:v||1,month:p||1,type:"event",strength:"مشهورة",strengthDisplay:"مشهورة",ownerGroupId:o,desc:"",source:"",aamalEnabled:!0,aamalList:[]}),wt(""),Nt(""),ar(!0)},Xl=({ev:o})=>{if(!fe)return null;let f=o.strength;return s("div",{className:"mt-3 bg-gray-900/70 border border-white/10 rounded-xl p-2.5 space-y-2.5",children:[a("div",{className:"h-[1px] bg-white/10 w-full"}),a("div",{className:"text-[10px] font-bold text-white/50",children:"\uD83D\uDEE1️ لوحة الإدارة - تغيير سريع للقوة:"}),s("div",{className:"flex gap-1.5",children:[a("button",{onClick:(g)=>{g.stopPropagation(),Ki(o,"صحيحة")},className:`flex-1 h-8 rounded-full text-[11px] font-bold border transition ${f==="صحيحة"?"bg-emerald-600 border-emerald-500 text-white shadow":"bg-[#132a1a] border-white/10 text-white/60 hover:bg-white/10"}`,children:"صحيحة"}),a("button",{onClick:(g)=>{g.stopPropagation(),Ki(o,"مشهورة")},className:`flex-1 h-8 rounded-full text-[11px] font-bold border transition ${f==="مشهورة"?"bg-amber-500 border-amber-400 text-[#0a1f14] shadow":"bg-[#132a1a] border-white/10 text-white/60 hover:bg-white/10"}`,children:"مشهورة"}),a("button",{onClick:(g)=>{g.stopPropagation(),Ki(o,"على رواية")},className:`flex-1 h-8 rounded-full text-[11px] font-bold border transition ${f==="رواية"?"bg-orange-500 border-orange-400 text-white shadow":"bg-[#132a1a] border-white/10 text-white/60 hover:bg-white/10"}`,children:"على رواية"})]}),a("div",{className:"h-[1px] bg-white/5 w-full"}),s("div",{className:"grid grid-cols-2 gap-2",children:[s("button",{onClick:(g)=>{g.stopPropagation(),Ka(o)},className:"h-11 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black border border-blue-500/50 shadow-lg shadow-blue-600/20 flex flex-col items-center justify-center gap-0.5 transition active:scale-95 leading-tight",children:[a("span",{children:"✏️"}),a("span",{children:"تعديل"})]}),s("button",{onClick:(g)=>{g.stopPropagation(),ed(o)},className:"h-11 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-black border border-red-500/50 shadow-lg shadow-red-600/20 flex flex-col items-center justify-center gap-0.5 transition active:scale-95 leading-tight",children:[a("span",{children:"\uD83D\uDDD1️"}),a("span",{children:"حذف"})]})]})]})};N.useEffect(()=>{if(_.trim().length>=1)O(!0);else O(!1)},[_]),N.useEffect(()=>{try{let o=localStorage.getItem("hijriCorrection");if(o!==null){let f=parseInt(o,10);if(!isNaN(f)&&f>=-10&&f<=10)I(f)}}catch{}},[]),N.useEffect(()=>{try{localStorage.setItem("hijriCorrection",String(U))}catch{}},[U]),N.useEffect(()=>{try{let f=localStorage.getItem("customEvents_v2");if(f){let z=JSON.parse(f);if(Array.isArray(z))Qe(z)}let k=localStorage.getItem("deletedIds_v2");if(k){let z=JSON.parse(k);if(Array.isArray(z))Ri(z.filter(($)=>typeof $==="number"))}let _cg=localStorage.getItem("customOwnerGroups_v2");if(_cg){try{let _v=JSON.parse(_cg);if(Array.isArray(_v))St(_v)}catch{}}}catch{}},[]),N.useEffect(()=>{try{void 0}catch{}},[fe]),N.useEffect(()=>{try{localStorage.setItem("customEvents_v2",JSON.stringify(Qr))}catch{}},[Qr]),N.useEffect(()=>{try{localStorage.setItem("deletedIds_v2",JSON.stringify(zt))}catch{}},[zt]),N.useEffect(()=>{try{localStorage.setItem("customOwnerGroups_v2",JSON.stringify(cr))}catch{}},[cr]),N.useEffect(()=>{try{let o=localStorage.getItem("smartReminders");if(o){let f=JSON.parse(o);if(f&&typeof f==="object")As((k)=>({master:f.master??k.master,items:{...k.items,...f.items||{}}}))}}catch{}},[]),N.useEffect(()=>{try{localStorage.setItem("smartReminders",JSON.stringify(_t))}catch{}},[_t]),N.useEffect(()=>{try{let o=localStorage.getItem("eventReminders");if(o){let f=JSON.parse(o);if(Array.isArray(f))Ni(f.filter((k)=>typeof k==="number"))}}catch{}},[]),N.useEffect(()=>{try{localStorage.setItem("eventReminders",JSON.stringify(ke))}catch{}},[ke]),N.useEffect(()=>{let o=(k)=>{k.preventDefault(),j(k)},f=()=>{Wn(!0),j(null),or(!1)};window.addEventListener("beforeinstallprompt",o),window.addEventListener("appinstalled",f);try{let k=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===!0;Wn(!!k)}catch{}return()=>{window.removeEventListener("beforeinstallprompt",o),window.removeEventListener("appinstalled",f)}},[]),N.useEffect(()=>{let FINAL=null;try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){} if(!FINAL)FINAL={hd:28,hm:2,hy:1448,hmn:"صفر المظفر",dt:"28 صفر المظفر 1448 هـ"};let dev=new Date();let dY=dev.getFullYear(),dM=dev.getMonth()+1,dD=dev.getDate();c(FINAL.hy);m(FINAL.hm);C(FINAL.hd);try{u(FINAL);}catch(e){} try{t($r(dev));}catch(e){} try{e(FINAL.dt);}catch(e){} let k=FINAL;;wi({gy:dY,gm:dM,gd:dD});Oe(dY);ie(dM);Ve(dD);},[]),N.useEffect(()=>{let o=setInterval(()=>{Ds(Date.now());try{let f=new Date,k=In(f,U),z=_i(k);if(z){u(z),t($r(f)),e(ka(k));let $=ir(f),g=new Intl.DateTimeFormat("en-GB",{year:"numeric",timeZone:"Asia/Beirut"}).format(f),L=parseInt(g,10)||f.getFullYear();wi({gy:L,gm:$.month,gd:$.day})}}catch{}},60000);return()=>clearInterval(o)},[U]);let Ir=N.useMemo(()=>{let o=ki.filter((k)=>!zt.includes(k.id)),f=new Map;return o.forEach((k)=>f.set(k.id,k)),Qr.forEach((k)=>{if(!zt.includes(k.id))f.set(k.id,k)}),Array.from(f.values())},[Qr,zt]),Fr=N.useMemo(()=>{return Ir.filter((o)=>{if(E==="wilada"&&o.type!=="wilada")return!1;if(E==="wafat"&&o.type!=="wafat")return!1;if(E==="eid"&&o.type!=="eid")return!1;return!0})},[E,Ir]),ve=N.useMemo(()=>{let o=new Map;return Fr.forEach((f)=>{let k=`${f.month}-${f.day}`;if(!o.has(k))o.set(k,[]);o.get(k).push(f)}),o},[Fr]),Zi=N.useMemo(()=>{let o=(window._normalizeArabic?window._normalizeArabic(_):_.trim().toLowerCase());if(!o)return[];return Ir.filter((f)=>{if(E==="wilada"&&f.type!=="wilada")return!1;if(E==="wafat"&&f.type!=="wafat")return!1;if(E==="eid"&&f.type!=="eid")return!1;return(window._normalizeArabic?window._normalizeArabic(f.title+" "+f.desc):(f.title+" "+f.desc).toLowerCase()).includes(o)}).sort((f,k)=>f.month-k.month||f.day-k.day)},[_,E,Ir]),Jl=N.useMemo(()=>{try{
-let FINAL=null;try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){}
-if(!FINAL)FINAL={hd:28,hm:2,hy:1448,hmn:"صفر المظفر",len:30,hmName:"صفر المظفر"};
+Ka=(o)=>{let f=o.ownerGroupId??15;Tl(o),Ui(!1);let k=o.aamal||[],z=o.aamalEnabled!==!1;Ln({title:o.title,day:o.day,month:o.month,type:o.type,strength:o.strength,strengthDisplay:o.strength==="رواية"?"على رواية ذكرها المؤرخون":o.strength,ownerGroupId:o.ownerGroupId??f,desc:o.desc,source:o.source||"",aamalEnabled:z,aamalList:k.length>0?k:Ca(o).aamal||[]}),wt(""),Nt(""),ar(!0)},Za=()=>{Tl(null),Ui(!0),Ln({title:"",day:v||1,month:p||1,type:"event",strength:"مشهورة",strengthDisplay:"مشهورة",ownerGroupId:15,desc:"",source:"",aamalEnabled:!0,aamalList:[]}),wt(""),Nt(""),ar(!0)},nd=()=>{if(!K.title.trim()){T("العنوان مطلوب");return}if(K.day<1||K.day>30){T("اليوم يجب أن يكون بين 1 و 30");return}let o=K.strengthDisplay==="صحيحة"?"صحيحة":K.strengthDisplay==="مشهورة"?"مشهورة":"رواية",f={id:Va?Va.id:Math.max(0,...ki.map((k)=>k.id),...Qr.map((k)=>k.id))+1,day:K.day,month:K.month,title:K.title.trim(),type:K.type,strength:o,desc:K.desc.trim()||"مناسبة شيعية",source:K.source.trim(),ownerGroupId:K.ownerGroupId};if(K.aamalEnabled)if(K.aamalList&&K.aamalList.length>0)f.aamal=K.aamalList,f.aamalSource=K.source||"محرر يدوياً",f.aamalEnabled=!0;else{let k=Ca(f);f.aamal=k.aamal,f.aamalSource=k.aamalSource,f.aamalEnabled=!0}else f.aamal=[],f.aamalEnabled=!1;if(Kl)Qe((k)=>[...k,f]),T("تمت إضافة المناسبة ✓");else Qe((k)=>{if(k.find(($)=>$.id===f.id))return k.map(($)=>$.id===f.id?f:$);return[...k,f]}),T("تم تحديث المناسبة ✓");ar(!1),Tl(null)},ed=(o)=>{if(!confirm(`هل أنت متأكد من حذف ${o.title}؟`))return;Ri((f)=>f.includes(o.id)?f:[...f,o.id]),Qe((f)=>f.filter((k)=>k.id!==o.id)),T(`تم حذف ${o.title} ✓`)},ah=(o)=>{let f=Math.max(0,...ki.map((z)=>z.id),...Qr.map((z)=>z.id))+1,k={...o,id:f,title:o.title+" (نسخة)"};Qe((z)=>[...z,k]),T("تم نسخ المناسبة ✓")},Ki=(o,f)=>{let k=f.includes("صحيحة")?"صحيحة":f.includes("مشهورة")?"مشهورة":"رواية",$={...o,strength:k};Qe((g)=>{if(g.find((F)=>F.id===o.id))return g.map((F)=>F.id===o.id?$:F);return[...g,$]}),T(`تم تغيير القوة إلى ${k} ✓`)},rd=()=>{ try{ var base=(window.getTaqData&&window.getTaqData())||window.__TAQ_DATA__||{events:[],sections:[],aamalByDate:{},shortcuts:[]}; var customEvents=JSON.parse(localStorage.getItem('customEvents_v2')||'[]'); var deletedIds=JSON.parse(localStorage.getItem('deletedIds_v2')||'[]'); var customGroups=JSON.parse(localStorage.getItem('customOwnerGroups_v2')||'[]'); var delSet=new Set(deletedIds); var map=new Map(); (base.events||[]).forEach(function(e){ if(!delSet.has(e.id)) map.set(e.id,e); }); customEvents.forEach(function(e){ if(!delSet.has(e.id)) map.set(e.id,e); }); var mergedEvents=Array.from(map.values()); var mergedSections=(customGroups&&customGroups.length>0)?customGroups:(base.sections||[]); var out={version:(base.version||1)+1,lastUpdate:new Date().toISOString().slice(0,10),sections:mergedSections,events:mergedEvents,aamalByDate:base.aamalByDate||{},shortcuts:base.shortcuts||[]}; try{ localStorage.setItem('taq_data_cache_v1', JSON.stringify(out)); }catch(e){} var blob=new Blob([JSON.stringify(out,null,2)],{type:'application/json;charset=utf-8'}); var url=URL.createObjectURL(blob); var a=document.createElement('a'); a.href=url; a.download='taq-data.json'; a.click(); URL.revokeObjectURL(url); T('تم تصدير taq-data.json ✅ '+mergedEvents.length+' مناسبة'); }catch(e){ alert('خطأ: '+e.message); } },Wl=()=>{return cr&&cr.length>0?cr:Aa},td=()=>{if(!Fi.trim()){T("اسم القسم مطلوب");return}let o=Wl(),k={id:Math.max(0,...o.map(($)=>$.id))+1,label:Fi.trim(),icon:Fa.trim()||"\uD83D\uDCC1"},z=[...o,k];St(z),Li((f)=>{let s=new Set(f);s.add(k.id);return s}),Ia(""),Ba("\uD83D\uDCC1"),T(`تمت إضافة القسم ${k.label} ✓`)},ld=(o)=>{if(o<=37){if(!confirm("هذا قسم أساسي، هل تريد حذفه؟ سيتم نقل مناسباته إلى مناسبات عامة."))return}let k=Wl().filter((z)=>z.id!==o);St(k),Qe((z)=>z.map(($)=>$.ownerGroupId===o?{...$,ownerGroupId:15}:$)),T("تم حذف القسم ✓")},ud=(o)=>{Oi(o.id),Qi(o.label),Ii(o.icon)},id=()=>{if(!$i)return;if(!Vi.trim()){T("الاسم مطلوب");return}let f=Wl().map((k)=>k.id===$i?{...k,label:Vi.trim(),icon:Qa.trim()||"\uD83D\uDCC1"}:k);St(f),Oi(null),Qi(""),Ii(""),T("تم تعديل القسم ✓")},Wa=(o,f)=>{let k=Wl(),z=k.findIndex((F)=>F.id===o);if(z===-1)return;let $=z+f;if($<0||$>=k.length)return;let g=[...k],[L]=g.splice(z,1);g.splice($,0,L),St(g)},od=(o)=>{Pt(!1),Tl(null),Ui(!0),Ln({title:"",day:v||1,month:p||1,type:"event",strength:"مشهورة",strengthDisplay:"مشهورة",ownerGroupId:o,desc:"",source:"",aamalEnabled:!0,aamalList:[]}),wt(""),Nt(""),ar(!0)},Xl=({ev:o})=>{if(!fe)return null;let f=o.strength;return s("div",{className:"mt-3 bg-gray-900/70 border border-white/10 rounded-xl p-2.5 space-y-2.5",children:[a("div",{className:"h-[1px] bg-white/10 w-full"}),a("div",{className:"text-[10px] font-bold text-white/50",children:"\uD83D\uDEE1️ لوحة الإدارة - تغيير سريع للقوة:"}),s("div",{className:"flex gap-1.5",children:[a("button",{onClick:(g)=>{g.stopPropagation(),Ki(o,"صحيحة")},className:`flex-1 h-8 rounded-full text-[11px] font-bold border transition ${f==="صحيحة"?"bg-emerald-600 border-emerald-500 text-white shadow":"bg-[#132a1a] border-white/10 text-white/60 hover:bg-white/10"}`,children:"صحيحة"}),a("button",{onClick:(g)=>{g.stopPropagation(),Ki(o,"مشهورة")},className:`flex-1 h-8 rounded-full text-[11px] font-bold border transition ${f==="مشهورة"?"bg-amber-500 border-amber-400 text-[#0a1f14] shadow":"bg-[#132a1a] border-white/10 text-white/60 hover:bg-white/10"}`,children:"مشهورة"}),a("button",{onClick:(g)=>{g.stopPropagation(),Ki(o,"على رواية")},className:`flex-1 h-8 rounded-full text-[11px] font-bold border transition ${f==="رواية"?"bg-orange-500 border-orange-400 text-white shadow":"bg-[#132a1a] border-white/10 text-white/60 hover:bg-white/10"}`,children:"على رواية"})]}),a("div",{className:"h-[1px] bg-white/5 w-full"}),s("div",{className:"grid grid-cols-2 gap-2",children:[s("button",{onClick:(g)=>{g.stopPropagation(),Ka(o)},className:"h-11 rounded-full bg-blue-600 hover:bg-blue-700 text-white text-[11px] font-black border border-blue-500/50 shadow-lg shadow-blue-600/20 flex flex-col items-center justify-center gap-0.5 transition active:scale-95 leading-tight",children:[a("span",{children:"✏️"}),a("span",{children:"تعديل"})]}),s("button",{onClick:(g)=>{g.stopPropagation(),ed(o)},className:"h-11 rounded-full bg-red-600 hover:bg-red-700 text-white text-[11px] font-black border border-red-500/50 shadow-lg shadow-red-600/20 flex flex-col items-center justify-center gap-0.5 transition active:scale-95 leading-tight",children:[a("span",{children:"\uD83D\uDDD1️"}),a("span",{children:"حذف"})]})]})]})};N.useEffect(()=>{if(_.trim().length>=1)O(!0);else O(!1)},[_]),N.useEffect(()=>{try{let o=localStorage.getItem("hijriCorrection");if(o!==null){let f=parseInt(o,10);if(!isNaN(f)&&f>=-10&&f<=10)I(f)}}catch{}},[]),N.useEffect(()=>{try{localStorage.setItem("hijriCorrection",String(U))}catch{}},[U]),N.useEffect(()=>{try{let f=localStorage.getItem("customEvents_v2");if(f){let z=JSON.parse(f);if(Array.isArray(z))Qe(z)}let k=localStorage.getItem("deletedIds_v2");if(k){let z=JSON.parse(k);if(Array.isArray(z))Ri(z.filter(($)=>typeof $==="number"))}let _cg=localStorage.getItem("customOwnerGroups_v2");if(_cg){try{let _v=JSON.parse(_cg);if(Array.isArray(_v))St(_v)}catch{}}}catch{}},[]),N.useEffect(()=>{try{void 0}catch{}},[fe]),N.useEffect(()=>{try{localStorage.setItem("customEvents_v2",JSON.stringify(Qr))}catch{}},[Qr]),N.useEffect(()=>{try{localStorage.setItem("deletedIds_v2",JSON.stringify(zt))}catch{}},[zt]),N.useEffect(()=>{try{localStorage.setItem("customOwnerGroups_v2",JSON.stringify(cr))}catch{}},[cr]),N.useEffect(()=>{try{let o=localStorage.getItem("smartReminders");if(o){let f=JSON.parse(o);if(f&&typeof f==="object")As((k)=>({master:f.master??k.master,items:{...k.items,...f.items||{}}}))}}catch{}},[]),N.useEffect(()=>{try{localStorage.setItem("smartReminders",JSON.stringify(_t))}catch{}},[_t]),N.useEffect(()=>{try{let o=localStorage.getItem("eventReminders");if(o){let f=JSON.parse(o);if(Array.isArray(f))Ni(f.filter((k)=>typeof k==="number"))}}catch{}},[]),N.useEffect(()=>{try{localStorage.setItem("eventReminders",JSON.stringify(ke))}catch{}},[ke]),N.useEffect(()=>{let o=(k)=>{k.preventDefault(),j(k)},f=()=>{Wn(!0),j(null),or(!1)};window.addEventListener("beforeinstallprompt",o),window.addEventListener("appinstalled",f);try{let k=window.matchMedia("(display-mode: standalone)").matches||window.navigator.standalone===!0;Wn(!!k)}catch{}return()=>{window.removeEventListener("beforeinstallprompt",o),window.removeEventListener("appinstalled",f)}},[]),N.useEffect(()=>{let FINAL=null;try{if(window._dbHijriAnchorForToday)FINAL=window._dbHijriAnchorForToday();}catch(e){} if(!FINAL){try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){}} if(!FINAL)FINAL={hd:0,hm:0,hy:0,hmn:"",dt:"تعذر الجلب"};let dev=new Date();let dY=dev.getFullYear(),dM=dev.getMonth()+1,dD=dev.getDate();c(FINAL.hy);m(FINAL.hm);C(FINAL.hd);try{u(FINAL);}catch(e){} try{t($r(dev));}catch(e){} try{e(FINAL.dt);}catch(e){} let k=FINAL;;wi({gy:dY,gm:dM,gd:dD});Oe(dY);ie(dM);Ve(dD);},[]),N.useEffect(()=>{let o=setInterval(()=>{Ds(Date.now());try{let f=new Date,k=In(f,U),z=_i(k);if(z){u(z),t($r(f)),e(ka(k));let $=ir(f),g=new Intl.DateTimeFormat("en-GB",{year:"numeric",timeZone:"Asia/Beirut"}).format(f),L=parseInt(g,10)||f.getFullYear();wi({gy:L,gm:$.month,gd:$.day})}}catch{}},60000);return()=>clearInterval(o)},[U]);let Ir=N.useMemo(()=>{let o=ki.filter((k)=>!zt.includes(k.id)),f=new Map;return o.forEach((k)=>f.set(k.id,k)),Qr.forEach((k)=>{if(!zt.includes(k.id))f.set(k.id,k)}),Array.from(f.values())},[Qr,zt]),Fr=N.useMemo(()=>{return Ir.filter((o)=>{if(E==="wilada"&&o.type!=="wilada")return!1;if(E==="wafat"&&o.type!=="wafat")return!1;if(E==="eid"&&o.type!=="eid")return!1;return!0})},[E,Ir]),ve=N.useMemo(()=>{let o=new Map;return Fr.forEach((f)=>{let k=`${f.month}-${f.day}`;if(!o.has(k))o.set(k,[]);o.get(k).push(f)}),o},[Fr]),Zi=N.useMemo(()=>{let o=(window._normalizeArabic?window._normalizeArabic(_):_.trim().toLowerCase());if(!o)return[];return Ir.filter((f)=>{if(E==="wilada"&&f.type!=="wilada")return!1;if(E==="wafat"&&f.type!=="wafat")return!1;if(E==="eid"&&f.type!=="eid")return!1;return(window._normalizeArabic?window._normalizeArabic(f.title+" "+f.desc):(f.title+" "+f.desc).toLowerCase()).includes(o)}).sort((f,k)=>f.month-k.month||f.day-k.day)},[_,E,Ir]),Jl=N.useMemo(()=>{try{
+let FINAL=null;try{if(window._dbHijriAnchorForToday)FINAL=window._dbHijriAnchorForToday();}catch(e){} if(!FINAL){try{let raw=localStorage.getItem('taqweem_final_unified');if(raw)FINAL=JSON.parse(raw);}catch(e){}} if(!FINAL)FINAL={hd:0,hm:0,hy:0,hmn:"",len:0,hmName:""};
 let devNow=new Date();
 let DEVICE={gy:devNow.getFullYear(),gm:devNow.getMonth()+1,gd:devNow.getDate(),dow:devNow.getDay()};
 let HIJRI_MONTHS = window.hijriMonthsCanonical || ['محرم الحرام','صفر المظفر','ربيع الأول','ربيع الثاني','جمادى الأولى','جمادى الآخرة','رجب الأصب','شعبان المعظم','رمضان المبارك','شوال المكرم','ذو القعدة الحرام','ذو الحجة الحرام'];
@@ -762,10 +697,9 @@ function addGregorian(gy,gm,gd,offset){
  return{gy:d.getFullYear(),gm:d.getMonth()+1,gd:d.getDate(),dow:d.getDay(),date:d};
 }
 let days=[];
-let _dispHm=p,_dispHy=i,_dispLen=null;try{if(window._sayeghHijriMonthLen)_dispLen=window._sayeghHijriMonthLen(_dispHm,_dispHy);}catch(e){}
-if(_dispLen!==29&&_dispLen!==30){try{let _umm=window._calUmmMonths?window._calUmmMonths(_dispHy):null;if(_umm){let _mm=_umm.find((m)=>m.n===_dispHm);if(_mm&&(_mm.len===29||_mm.len===30))_dispLen=_mm.len;}}catch(e){}}
+let _dispHm=p,_dispHy=i,_dispLen=null;try{if(window._dbHijriMonthLen)_dispLen=window._dbHijriMonthLen(_dispHm,_dispHy);}catch(e){}
 if(_dispLen!==29&&_dispLen!==30){if(_dispHm===FINAL.hm&&_dispHy===FINAL.hy)_dispLen=(FINAL.len===29||FINAL.len===30)?FINAL.len:30;else _dispLen=30;}
-let _dispStart=null;if(_dispHm===FINAL.hm&&_dispHy===FINAL.hy){_dispStart=addGregorian(DEVICE.gy,DEVICE.gm,DEVICE.gd,1-FINAL.hd);}else{try{let _umm2=window._calUmmMonths?window._calUmmMonths(_dispHy):null;if(_umm2){let _m2=_umm2.find((m)=>m.n===_dispHm);if(_m2&&_m2.start){_dispStart={gy:_m2.start.getUTCFullYear(),gm:_m2.start.getUTCMonth()+1,gd:_m2.start.getUTCDate()};}}}catch(e){}}
+let _dispStart=null;try{if(window._dbHijriMonthStart)_dispStart=window._dbHijriMonthStart(_dispHm,_dispHy);}catch(e){}
 if(!_dispStart){_dispStart=addGregorian(DEVICE.gy,DEVICE.gm,DEVICE.gd,1-FINAL.hd);}
 let MONTH_LEN=_dispLen;
 for(let hd=1;hd<=MONTH_LEN;hd++){
@@ -792,12 +726,11 @@ let offset = (firstDow + 2) % 7;
 let devStart=new Date(DEVICE.gy,DEVICE.gm-1,1);
 return{days:days,offset:offset,daysInMonth:MONTH_LEN,start:devStart,DEVICE:DEVICE,FINAL:FINAL,firstDow:firstDow};
 }catch(e){
-let FINAL={hd:28,hm:2,hy:1448,hmn:"صفر المظفر"};
+let FINAL=null;try{if(window._dbHijriAnchorForToday)FINAL=window._dbHijriAnchorForToday();}catch(e){} if(!FINAL)FINAL={hd:0,hm:0,hy:0,hmn:""};
 let dev=new Date();
-let _ml2=null;try{if(window._sayeghHijriMonthLen)_ml2=window._sayeghHijriMonthLen(p,i);}catch(e){}
-if(_ml2!==29&&_ml2!==30){try{let _u2=window._calUmmMonths?window._calUmmMonths(i):null;if(_u2){let _mm2=_u2.find((m)=>m.n===p);if(_mm2&&(_mm2.len===29||_mm2.len===30))_ml2=_mm2.len;}}catch(e){}}
+let _ml2=null;try{if(window._dbHijriMonthLen)_ml2=window._dbHijriMonthLen(p,i);}catch(e){}
 if(_ml2!==29&&_ml2!==30){if(p===FINAL.hm&&i===FINAL.hy)_ml2=(FINAL.len===29||FINAL.len===30)?FINAL.len:30;else _ml2=30;}
-let _fbStart=null;if(p===FINAL.hm&&i===FINAL.hy){_fbStart=new Date(dev.getFullYear(),dev.getMonth(),dev.getDate()+(1-FINAL.hd));}else{try{let _u3=window._calUmmMonths?window._calUmmMonths(i):null;if(_u3){let _m3=_u3.find((m)=>m.n===p);if(_m3&&_m3.start){_fbStart=new Date(_m3.start.getUTCFullYear(),_m3.start.getUTCMonth(),_m3.start.getUTCDate());}}}catch(e){}}
+let _fbStart=null;try{if(window._dbHijriMonthStart){let _s=window._dbHijriMonthStart(p,i); if(_s) _fbStart=new Date(_s.gy,_s.gm-1,_s.gd);}}catch(e){}
 if(!_fbStart){_fbStart=new Date(dev.getFullYear(),dev.getMonth(),dev.getDate()+(1-FINAL.hd));}
 let MONTH_LEN2=_ml2;
 let o=Array.from({length:MONTH_LEN2},(f,k)=>{
@@ -1568,14 +1501,10 @@ select:disabled{opacity:0.78;pointer-events:none}
 <div class="live-box inactive" id="box-city">
 <div class="live-box-title">📍 نطاق مدينتك</div>
 <div class="live-box-inner">
-<div class="sayegh-controls">
-<div class="sayegh-row"><div class="city-search-wrap" style="width:100%;position:relative"><input id="sayegh-city-search" class="city-search-input" placeholder="🔍 ابحث... (بيروت، النجف...)" style="width:100%;padding:10px 12px;border-radius:10px;background:#0f2318;border:1px solid rgba(212,175,55,0.2);color:#fff;font-size:13px" autocomplete="off" /><div id="sayegh-city-suggest" class="city-suggest" style="position:absolute;top:100%;left:0;right:0;z-index:1000;max-height:200px;overflow-y:auto;background:#0f2318;border:1px solid rgba(212,175,55,0.2);border-radius:10px;margin-top:4px;display:none"></div></div></div><select id="sayegh-city-select" style="display:none"></select><div id="sayegh-city-results" class="city-results" style="display:none"></div>
-<div id="sayegh-url-preview" style="margin-top:6px;font-size:10px;direction:ltr;color:#6b7280"></div>
-<div class="sayegh-row" style="justify-content:space-between"><div style="display:flex;gap:8px"><button class="sayegh-btn" id="btn-open-city">🔗 المصدر</button><button class="sayegh-btn primary" id="btn-fetch-city">⚡ جلب حي</button></div><button class="sayegh-btn" id="btn-toggle-edit">🛠️ تحرير مدينة</button></div>
-<div class="sayegh-row" style="margin-top:8px"><button class="sayegh-btn primary" id="btn-estehlal-city" style="width:100%;background:linear-gradient(135deg,#d4af37 0%,#8a6d1b 100%);color:#0a1f14;font-weight:900;border-color:#d4af37">🌙 إستهلال - مدينتك</button></div>
-<div id="sayegh-result-inside" style="display:none;background:rgba(0,0,0,0.35);border:1px solid rgba(212,175,55,0.15);border-radius:12px;padding:10px;margin-top:10px"><div style="font-weight:900;color:#e8d9a3;margin-bottom:6px">📊 نتيجة الموقع</div><div id="res-hijri">هجري الموقع: --</div><div id="res-miladi">ميلادي الموقع: --</div><div id="res-device">ميلادي جهازك: --</div><div id="res-compare" style="margin-top:6px;font-weight:800"></div><div id="res-final" style="margin-top:8px;padding:6px;background:rgba(16,185,129,0.15);border-radius:8px;color:#a7f3d0;font-weight:900"></div></div>
-<div id="edit-panel" style="display:none;background:rgba(0,0,0,0.25);border:1px dashed rgba(212,175,55,0.25);border-radius:12px;padding:12px;flex-direction:column;gap:8px;margin-top:10px"><input id="inp-city-name" placeholder="مثلاً بيروت" /><input id="inp-city-code" placeholder="مثلاً 236" /><div class="sayegh-row"><button class="sayegh-btn" id="btn-add-city">➕ إضافة</button><button class="sayegh-btn" id="btn-edit-city">✏️ تعبئة</button><button class="sayegh-btn" id="btn-delete-city">🗑️ حذف</button></div></div>
-<div class="sayegh-status" id="sayegh-beirut-status">فعل البوكس أولاً</div>
+<div class="nojumi-city-box">
+<div id="nojumi-city-display" style="padding:12px;border:1px solid rgba(212,175,55,0.2);border-radius:12px;background:rgba(0,0,0,0.25);font-weight:900;color:#e8d9a3">مدينتك من قاعدة نجومي</div>
+<div class="sayegh-row" style="justify-content:space-between;margin-top:10px"><div style="display:flex;gap:8px"><button class="sayegh-btn primary" id="btn-fetch-city">⚡ جلب حي</button></div><button class="sayegh-btn primary" id="btn-estehlal-city" style="width:100%;background:linear-gradient(135deg,#d4af37 0%,#8a6d1b 100%);color:#0a1f14;font-weight:900;border-color:#d4af37">🌙 إستهلال - مدينتك</button></div>
+<div id="sayegh-result-inside" style="display:none;background:rgba(0,0,0,0.35);border:1px solid rgba(212,175,55,0.15);border-radius:12px;padding:10px;margin-top:10px"><div style="font-weight:900;color:#e8d9a3;margin-bottom:6px">📊 نتيجة الموقع</div><div id="res-hijri">هجري الموقع: --</div><div id="res-miladi">ميلادي الموقع: --</div><div id="res-device">ميلادي جهازك: --</div><div id="res-compare" style="margin-top:6px;font-weight:800"></div><div id="res-final" style="margin-top:8px;padding:6px;background:rgba(16,185,129,0.15);border-radius:8px;color:#a7f3d0;font-weight:900"></div>
 </div>
 </div>
 </div>
@@ -1654,13 +1583,8 @@ function getActiveBox(){
 function setActiveBox(v){
    try{
     if(v===null || v===undefined || v===''){ v='najaf'; }
-    var codeToSave = (v==='najaf') ? '107' : (function(){ try{ var _c = (window.getCurrentSayeghCode ? String(window.getCurrentSayeghCode()).trim() : ''); if(_c) return _c; var _s = localStorage.getItem('_selectedSayeghCode'); if(_s) return String(_s).trim(); var _sel=document.getElementById('sayegh-city-select'); if(_sel && _sel.value) return String(_sel.value).trim(); }catch(e){} return '107'; })();
-    if(!codeToSave) codeToSave='107';
     localStorage.setItem('liveBoxActive', v);
-    if(v==='city'){ localStorage.setItem('_selectedSayeghCode', codeToSave); }
-    localStorage.setItem('_prayer_default_city_v3', (v==='najaf' ? '107' : codeToSave));
-    try{ if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences){ window.Capacitor.Plugins.Preferences.set({key:'liveBoxActive', value:v}); window.Capacitor.Plugins.Preferences.set({key:'_selectedSayeghCode', value:codeToSave}); } }catch(e){}
-    window._selectedSayeghCode = codeToSave;
+    try{ if(window.Capacitor && window.Capacitor.Plugins && window.Capacitor.Plugins.Preferences){ window.Capacitor.Plugins.Preferences.set({key:'liveBoxActive', value:v}); } }catch(e){}
      /* الخطوة 6: تحديث الهيدرين فورا من محل الحفظ نفسه، بلا تايمر وبلا polling. */
      try{ if(window.updateCityInDate) window.updateCityInDate(); }catch(e){}
      try{ if(window._updateCityHeader) window._updateCityHeader(); }catch(e){}
@@ -2100,7 +2024,7 @@ window.renderSayeghCities=function(){
 };
 
 window.updateSayeghPreview=function(){var pre=document.getElementById('sayegh-url-preview');if(!pre) return;var code=window._selectedSayeghCode||'236';pre.textContent=code?'https://taqwimalsayegh.com/city/'+code:'';var inp=document.getElementById('sayegh-city-search');if(inp){var cur=(window._sayeghCities||[]).find(function(c){return c.code===code;});if(cur) inp.value=cur.name+' - '+cur.code;}};
-window.getCurrentSayeghCode=function(){try{var _c=window._selectedSayeghCode||localStorage.getItem('_selectedSayeghCode')||'107'; return String(_c).trim();}catch(e){return '107';}};
+window.getCurrentSayeghCode=function(){try{var _a=window._taqwimDB?window._taqwimDB.getActive():null; if(_a) return String(_a.id);}catch(e){} return 'nojumi';};
 window.addSayeghCity=function(){
  var nameEl=document.getElementById('inp-city-name');var codeEl=document.getElementById('inp-city-code');var addBtn=document.getElementById('btn-add-city');
  function toLatin(s){ return window._toLat ? window._toLat(s) : (s||''); }
@@ -2129,7 +2053,7 @@ window.openDynamicSayegh=function(){var sel=document.getElementById('sayegh-city
    بروكسي النجومي / تلغرام ما انلمس، بيضل بمكانو.
    الإضافات (فارسي + برج القمر) بترجع مع نفس الجسر من السيرفر، للمرحلة 2.
 */
-window.SAYEGH_BRIDGE = { apiBase: 'https://api.sayeghcalendar.com', htmlBase: 'https://taqwimalsayegh.com/city/' };
+window.SAYEGH_BRIDGE = null;
 window._sayeghLastExtras = null;
 window.getSayeghExtras = function(){ return window._sayeghLastExtras; };
 window._sayeghNormalizeCode = function(code){
@@ -2165,6 +2089,7 @@ window._sayeghMapDayToPrayers = function(d){
   };
 };
 window.fetchSayeghBridge = async function(code){
+  return null;
   var c = window._sayeghNormalizeCode(code);
   if(!c || !/^\d+$/.test(c)) return null;
   window._sayeghLastApiError = '';
@@ -2396,6 +2321,7 @@ window.ln = window.hijriMonthsCanonical;
 // الاكتمال = وجود اليوم 1 من الشهر نفسه + وجود اليوم 1 من الشهر التالي في الجلبة نفسها.
 // دون ذلك لا يمكن الجزم، لأن الجلبة سنة ميلادية واحدة وقد يقطع الشهر حدودها.
 window._sayeghHijriMonthLen = function(hm, hy){
+ return null;
  try{
   var _hm = parseInt(hm, 10), _hy = parseInt(hy, 10);
   if(!_hm || !_hy || _hm < 1 || _hm > 12) return null;
@@ -2901,82 +2827,7 @@ document.addEventListener('click', function(e){ try{ var b=e.target && e.target.
 })();
 })();
 
-// ===== بحث تنبؤي لنطاق مدينتك - نفس نافذة حدد مدينتك - مع حماية من الثقل =====
-(function(){
- var debounceTimer=null;
- function initSayeghSearch(){
-  var searchInp=document.getElementById('sayegh-city-search');
-  var suggestBox=document.getElementById('sayegh-city-suggest');
-  var hiddenSel=document.getElementById('sayegh-city-select');
-  if(!searchInp||!suggestBox) return;
 
-  function showSuggest(list){
-   if(!list||list.length===0){
-    suggestBox.style.display='none';
-    suggestBox.innerHTML='';
-    return;
-   }
-   // اعرض بس 20 حتى لا يثقل
-   var toShow=list.slice(0,20);
-   suggestBox.innerHTML=toShow.map(function(c){
-    return '<div class="city-suggest-item" data-code="'+c.code+'" style="padding:8px 12px;cursor:pointer;border-bottom:1px solid rgba(255,255,255,0.05);display:flex;justify-content:space-between;align-items:center"><span>📍 '+c.name+'</span><span style="background:rgba(255,255,255,0.08);padding:2px 8px;border-radius:999px;font-size:11px">'+c.code+'</span></div>';
-   }).join('');
-   suggestBox.style.display='block';
-   // أحداث النقر
-   suggestBox.querySelectorAll('.city-suggest-item').forEach(function(el){
-    el.addEventListener('click', function(){
-     var code=el.dataset.code;
-     if(window._saveSayeghCityAtomic) window._saveSayeghCityAtomic(code); else window._selectedSayeghCode=code;
-     var cur=(window._sayeghCities||[]).find(function(c){return c.code===code;});
-     if(cur) searchInp.value=cur.name+' - '+cur.code;
-     suggestBox.style.display='none';
-     if(hiddenSel) hiddenSel.value=code;
-     window.updateSayeghPreview();
-     var statusEl=document.getElementById('sayegh-beirut-status');
-     if(statusEl && cur) statusEl.textContent='📍 تم اختيار: '+cur.name+' - '+cur.code;
-    });
-   });
-  }
-
-  searchInp.addEventListener('input', function(){
-   var v=this.value.trim();
-   if(debounceTimer) clearTimeout(debounceTimer);
-   debounceTimer=setTimeout(function(){
-    if(v.length===0){
-     suggestBox.style.display='none';
-     return;
-    }
-    if(v.length<2){
-     // أقل من حرفين لا تبحث حتى لا تثقل
-     return;
-    }
-    var f=v.toLowerCase();
-    var all=window._masterCities||window._sayeghCities||[];
-    var filtered=all.filter(function(c){
-     return c.name.toLowerCase().includes(f) || c.code.includes(f);
-    });
-    showSuggest(filtered);
-   }, 200);
-  });
-
-  // إغلاق عند النقر خارج
-  document.addEventListener('click', function(e){
-   if(!searchInp.contains(e.target) && !suggestBox.contains(e.target)){
-    suggestBox.style.display='none';
-   }
-  });
-
-  // تهيئة أولية
-  var curCode=window._selectedSayeghCode||'236';
-  var cur=(window._sayeghCities||[]).find(function(c){return c.code===curCode;});
-  if(cur) searchInp.value=cur.name+' - '+cur.code;
- }
-
- // حاول التهيئة الآن وبعد التحميل
- /* الخطوة 1: تهيئة واحدة عند جاهزية الصفحة + تفويض على كبسة داخل بوكس المدينة، من دون 3 مؤقتات ومراقب */
- if(document.readyState==='loading') document.addEventListener('DOMContentLoaded', initSayeghSearch); else initSayeghSearch();
- document.addEventListener('click', function(e){ try{ var box=document.getElementById('box-city'); if(box && box.contains(e.target)) initSayeghSearch(); }catch(err){} });
-})();
 
 </script>
 
@@ -5333,37 +5184,17 @@ let fetching=false;
   function getExpectedPrayerCode(){
     let active=getActiveBox();
     if(active==='najaf') return NAJAF_CODE;
-    // نطاق مدينتك
-    try{
-      if(window.getCurrentSayeghCode){
-        let c=window.getCurrentSayeghCode();
-        if(c) return String(c).trim();
-      }
-      // fallback from sayegh select
-      let sel=document.getElementById('sayegh-city-select');
-      if(sel && sel.value) return sel.value;
-    }catch(e){}
-    return '236'; // بيروت افتراضي إذا لم يحدد
+    try{ var _a=window._taqwimDB?window._taqwimDB.getActive():null; if(_a) return String(_a.id); }catch(e){}
+    return 'nojumi';
   }
   function getExpectedCityName(){
     let active=getActiveBox();
+    try{ var _a2=window._taqwimDB?window._taqwimDB.getActive():null; if(_a2&&_a2.cityName) return _a2.cityName; }catch(e){}
     if(active==='najaf') return 'النجف الأشرف';
-    try{
-      let code=getExpectedPrayerCode();
-      if(window.getUnifiedCities){
-        let arr=window.getUnifiedCities();
-        let f=arr.find(c=>String(c.code)===String(code));
-        if(f) return f.name;
-      }
-      if(window._masterCities){
-        let f=window._masterCities.find(c=>String(c.code)===String(code));
-        if(f) return f.name;
-      }
-    }catch(e){}
     return 'مدينتك';
   }
   /* الخطوة 4-fix: مصدر واحد لاسم المدينة بالهيدر - الكل بينده هيدا، مش كل واحد بيقرا من مخزن */
-  window._updateCityHeader = function(){ try{ var nm=getExpectedCityName(); var cd=getExpectedPrayerCode(); var h1=document.getElementById('nj-p-city'); if(h1 && nm) h1.textContent=nm; var h2=document.getElementById('p-center-city'); if(h2 && nm) h2.textContent=nm; var inp=document.getElementById('sayegh-city-search'); if(inp && nm && cd){ var cur=(window._sayeghCities||[]).find(function(c){return String(c.code)===String(cd);}); if(cur) inp.value=cur.name+' - '+cur.code; } }catch(e){} };
+  window._updateCityHeader = function(){ try{ var nm=getExpectedCityName(); var h1=document.getElementById('nj-p-city'); if(h1 && nm) h1.textContent=nm; var h2=document.getElementById('p-center-city'); if(h2 && nm) h2.textContent=nm; var nd=document.getElementById('nojumi-city-display'); if(nd){ try{ var _a=window._taqwimDB?window._taqwimDB.getActive():null; if(_a) nd.textContent=(_a.cityName||nm)+((_a.country)?(' - '+_a.country):''); else nd.textContent=nm; }catch(e){ nd.textContent=nm; } } }catch(e){} };
   function getPrayerDef(){
     try{return localStorage.getItem(LS_PRAYER_DEF);}catch(e){return null;}
   }
@@ -7973,6 +7804,7 @@ window._sayeghRenderMoon = function(){
     }catch(e){ return ''; }
   };
   window._calUmmMonths = function(hijriYear){
+    return null;
     try{
       if(parseInt(hijriYear,10)!==1448) return null;
       var out = [];
@@ -8800,6 +8632,11 @@ window._sayeghRenderMoon = function(){
   window._borjEmojiFor=function(n){ try{ return window._borjEmojiMap[String(n||'').trim()]||''; }catch(e){ return ''; } };
   window._dbBorjForDate=function(gy,gm,gd){ try{ var a=api.getActive(); if(!a) return ''; var d=api.getDay(a.id,gy,gm,gd); if(!d) return ''; return d.borj||''; }catch(e){ return ''; } };
   window._dbDayForDate=function(gy,gm,gd){ try{ var a2=api.getActive(); if(!a2) return null; return api.getDay(a2.id,gy,gm,gd); }catch(e){ return null; } };
+  window._dbParseHijri=function(s){ try{ var str=String(s||'').replace(/[٠-٩]/g,function(d){return String('٠١٢٣٤٥٦٧٨٩'.indexOf(d));}); var months=window.hijriMonthsCanonical||['محرم الحرام','صفر المظفر','ربيع الأول','ربيع الثاني','جمادى الأولى','جمادى الآخرة','رجب الأصب','شعبان المعظم','رمضان المبارك','شوال المكرم','ذو القعدة الحرام','ذو الحجة الحرام']; var pat=new RegExp('(\\d{1,2})\\s+('+months.join('|')+')\\s+(14\\d\\d)'); var m=str.match(pat); if(!m) return null; var hd=parseInt(m[1],10); var hmn=m[2]; var hy=parseInt(m[3],10); var hm=months.indexOf(hmn)+1; if(!hd||!hm||!hy) return null; return {hd:hd,hm:hm,hy:hy,hmn:hmn}; }catch(e){ return null; } };
+  window._dbHijriAnchorForToday=function(){ try{ var now=new Date(); var d=window._dbDayForDate(now.getFullYear(),now.getMonth()+1,now.getDate()); if(!d||!d.hijri) return null; var p=window._dbParseHijri(d.hijri); if(!p) return null; var len=null; try{ len=window._dbHijriMonthLen(p.hm,p.hy); }catch(e){} return {hd:p.hd,hm:p.hm,hy:p.hy,hmn:p.hmn,dt:p.hd+' '+p.hmn+' '+p.hy+' هـ',len:(len===29||len===30)?len:30,finalStr:p.hd+' '+p.hmn+' '+p.hy+' هـ',hmName:p.hmn}; }catch(e){ return null; } };
+  window._dbHijriMonthLen=function(hm,hy){ try{ var a=api.getActive(); if(!a||!a.years) return null; var cnt=0; Object.keys(a.years).forEach(function(yk){ var yObj=a.years[yk]; if(!yObj||!yObj.days) return; Object.keys(yObj.days).forEach(function(k){ var day=yObj.days[k]; if(!day||!day.hijri) return; var p=window._dbParseHijri(day.hijri); if(p&&p.hm===hm&&p.hy===hy) cnt++; }); }); if(cnt===29||cnt===30) return cnt; return null; }catch(e){ return null; } };
+  window._dbHijriMonthStart=function(hm,hy){ try{ var a=api.getActive(); if(!a||!a.years) return null; var best=null; Object.keys(a.years).forEach(function(yk){ var yObj=a.years[yk]; if(!yObj||!yObj.days) return; Object.keys(yObj.days).forEach(function(k){ var day=yObj.days[k]; if(!day||!day.hijri) return; var p=window._dbParseHijri(day.hijri); if(p&&p.hm===hm&&p.hy===hy&&p.hd===1){ var parts=k.split('-'); var g={gy:parseInt(parts[0],10),gm:parseInt(parts[1],10),gd:parseInt(parts[2],10)}; if(!best||g.gy<best.gy||(g.gy===best.gy&&g.gm<best.gm)||(g.gy===best.gy&&g.gm===best.gm&&g.gd<best.gd)) best=g; } }); }); return best; }catch(e){ return null; } };
+  try{ var _anchor=window._dbHijriAnchorForToday(); if(_anchor){ try{ localStorage.setItem('taqweem_final_unified', JSON.stringify(_anchor)); }catch(e){} window.FINAL_HIJRI=_anchor; } }catch(e){}
   /* ===== واجهة أول تشغيل + زر GPS — كتلة مستقلة ===== */
   function esc(s){ return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
   function getCitiesList(){
