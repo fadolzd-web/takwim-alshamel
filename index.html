@@ -1,4 +1,4 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <meta charset="utf-8">
 <meta http-equiv="Content-Language" content="ar">
@@ -87,28 +87,7 @@
 })();
 </script>
 
-<head><style>
-@font-face {
-  font-family: "Optimistic";
-  font-style: normal;
-  font-weight: 400 600;
-  font-display: swap;
-  src: url("/fonts/OptimisticAI_VF_Optimized.woff2") format("woff2");
-}
-@font-face {
-  font-family: "Optimistic Mono";
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
-  src: url("/fonts/OptimisticMono_W_TextRegular.woff2") format("woff2");
-}
-:where(html) {
-  font-family: "Optimistic", system-ui, sans-serif;
-}
-:where(code, pre, kbd, samp) {
-  font-family: "Optimistic Mono", ui-monospace, monospace;
-}
-</style>
+<head>
 
 <script>try{document.documentElement.lang="ar";document.documentElement.dir="rtl";}catch(e){}</script>
 <script id="PRO-NAJAF-107-ROOT-FIX">
@@ -7675,62 +7654,72 @@ let fetching=false;
         if(res && res.ok) d=await res.json(); else return;
       }
       var raw=(d && d.data!=null)?d.data:(d||[]);
-      var arr=[];
-      if(Array.isArray(raw)) arr=raw;
-      else if(raw && typeof raw==='object'){
-        if(raw.days && Array.isArray(raw.days)) arr=raw.days;
-        else if(raw.items && Array.isArray(raw.items)) arr=raw.items;
-        else{
-          for(var k in raw){ if(!Object.prototype.hasOwnProperty.call(raw,k)) continue; var v=raw[k]; if(v && typeof v==='object'){ var cp={}; for(var kk in v){ if(Object.prototype.hasOwnProperty.call(v,kk)) cp[kk]=v[kk]; } if(!cp.date) cp.date=k; arr.push(cp); } }
-        }
-      }
-      if(!arr.length) return;
       var Z=['الحمل','الثور','الجوزاء','السرطان','الأسد','العذراء','الميزان','العقرب','القوس','الجدي','الدلو','الحوت'];
-      function findBorjIn(obj){
+      function borjFromSingleText(txt){
         try{
-          var vals=[];
-          for(var key in obj){ if(!Object.prototype.hasOwnProperty.call(obj,key)) continue; var vv=obj[key]; if(typeof vv==='string' && vv) vals.push(vv); else if(Array.isArray(vv)){ for(var a=0;a<vv.length;a++){ if(typeof vv[a]==='string' && vv[a]) vals.push(vv[a]); else if(vv[a] && typeof vv[a]==='object'){ for(var k3 in vv[a]){ if(Object.prototype.hasOwnProperty.call(vv[a],k3) && typeof vv[a][k3]==='string' && vv[a][k3]) vals.push(vv[a][k3]); } } } } else if(vv && typeof vv==='object'){ for(var k4 in vv){ if(Object.prototype.hasOwnProperty.call(vv,k4) && typeof vv[k4]==='string' && vv[k4]) vals.push(vv[k4]); } } }
-          for(var i=0;i<vals.length;i++){ for(var j=0;j<Z.length;j++){ if(vals[i].indexOf(Z[j])!==-1) return Z[j]; } }
+          var s=String(txt||'');
+          if(!s) return null;
+          for(var j=0;j<Z.length;j++){ if(s.indexOf(Z[j])!==-1) return Z[j]; }
         }catch(e){}
         return null;
       }
-      function dateMatches(ds){
+      function normalizeDateKey(k){
         try{
-          var today=new Date(); var ty=today.getFullYear(); var tm=today.getMonth()+1; var td=today.getDate();
-          var nums=String(ds||'').match(/\d+/g); if(!nums) return false;
-          var ns=nums.map(function(n){ return parseInt(n,10); });
-          if(ns.length>=3){
-            var y=ns[0], m=ns[1], dd=ns[2];
-            if(String(ds).indexOf(String(ty))!==-1){ return y===ty && m===tm && dd===td; }
-            return (m===tm && dd===td) || (y===td && m===tm);
+          var s=String(k||'').trim();
+          if(!s) return null;
+          var m=s.match(/^(\d{4})[^\d](\d{1,2})[^\d](\d{1,2})/);
+          if(m){
+            var y=parseInt(m[1],10), mo=parseInt(m[2],10), dd=parseInt(m[3],10);
+            if(y && mo>=1 && mo<=12 && dd>=1 && dd<=31) return y+'-'+(mo<10?'0'+mo:''+mo)+'-'+(dd<10?'0'+dd:''+dd);
+            return null;
           }
-          if(ns.length===2) return ns[0]===tm && ns[1]===td;
-          if(ns.length===1) return ns[0]===td;
-        }catch(e){}
-        return false;
+          return null;
+        }catch(e){ return null; }
       }
-      var found=null;
       var map={};
-      for(var i2=0;i2<arr.length;i2++){
-        var it=arr[i2]; var ds=String(it.date||it.miladi_date||it.miladiDate||it.day||it.gregorian||'');
-        var b2=findBorjIn(it);
-        if(b2 && ds){
-          var nums2=String(ds).match(/\d+/g);
-          if(nums2){
-            var ns2=nums2.map(function(n){ return parseInt(n,10); });
-            var y2=null, m2=null, d2=null;
-            if(ns2.length>=3){
-              if(ns2[0]>1000){ y2=ns2[0]; m2=ns2[1]; d2=ns2[2]; }
-              else if(ns2[2]>1000){ d2=ns2[0]; m2=ns2[1]; y2=ns2[2]; }
-              else { m2=ns2[0]; d2=ns2[1]; y2=ns2[2]; }
-            }else if(ns2.length===2){ m2=ns2[0]; d2=ns2[1]; }
-            if(m2 && d2){ map[m2+'-'+d2]=b2; if(y2) map[y2+'-'+m2+'-'+d2]=b2; }
+      var todayY=new Date().getFullYear();
+      if(raw && typeof raw==='object' && !Array.isArray(raw)){
+        for(var dateKey in raw){
+          if(!Object.prototype.hasOwnProperty.call(raw,dateKey)) continue;
+          var entry=raw[dateKey];
+          var txt=null;
+          if(typeof entry==='string') txt=entry;
+          else if(entry && typeof entry==='object'){
+            if(typeof entry['3']==='string') txt=entry['3'];
+            else continue;
+          } else continue;
+          var b=borjFromSingleText(txt);
+          if(!b) continue;
+          var norm=normalizeDateKey(dateKey);
+          if(!norm) continue;
+          map[norm]=b;
+          var parts=norm.split('-');
+          if(parts.length===3 && parseInt(parts[0],10)===todayY){
+            map[parseInt(parts[1],10)+'-'+parseInt(parts[2],10)]=b;
           }
         }
-        if(ds && dateMatches(ds) && !found){ found=findBorjIn(it); }
+      } else if(Array.isArray(raw)){
+        for(var i=0;i<raw.length;i++){
+          var it=raw[i];
+          if(!it || typeof it!=='object') continue;
+          if(typeof it['3']!=='string') continue;
+          var ds=String(it.date||it.miladi_date||it.miladiDate||it.day||it.gregorian||'');
+          var b2=borjFromSingleText(it['3']);
+          if(!b2) continue;
+          var norm2=normalizeDateKey(ds);
+          if(!norm2) continue;
+          map[norm2]=b2;
+          var p2=norm2.split('-');
+          if(p2.length===3 && parseInt(p2[0],10)===todayY){
+            map[parseInt(p2[1],10)+'-'+parseInt(p2[2],10)]=b2;
+          }
+        }
       }
+      if(Object.keys(map).length===0) return;
       window._sayeghMoonBorjMap=map;
-      if(found){ window._sayeghMoonBorj=found; }
+      var _today=new Date();
+      var _todayKey=_today.getFullYear()+'-'+((_today.getMonth()+1)<10?'0'+(_today.getMonth()+1):''+(_today.getMonth()+1))+'-'+(_today.getDate()<10?'0'+_today.getDate():''+_today.getDate());
+      if(map[_todayKey]) window._sayeghMoonBorj=map[_todayKey];
     }catch(e){
     }finally{
       window._sayeghMoonBorjFetching=false;
@@ -7739,6 +7728,8 @@ let fetching=false;
       try{ var _sel=document.getElementById('sg-month-sel'); var _cur=_sel && _sel.value ? parseInt(_sel.value,10) : (new Date().getMonth()+1); if(window._sayeghRenderMonth && document.getElementById('sg-month-list')) window._sayeghRenderMonth(_cur); }catch(e3){}
     }
   };
+
+
   window._sayeghRenderMonth = function(monthNum){
     var list = document.getElementById('sg-month-list');
     var sel = document.getElementById('sg-month-sel');
@@ -8362,4 +8353,4 @@ window._sayeghRenderMoon = function(){
 })();
 </script>
 
-<script>(function(){var loc=location.href.replace(/#.*$/,"");var ATTR_NAMES=["data-product-id","data-productid","data-product_id","product-id","productid","product_id","data-source-entity-id","source-entity-id","source_entity_id","data-product","data-metadata","data-meta"];var DATASET_KEYS=["productId","productid","product_id","sourceEntityId","sourceentityid","source_entity_id","product","metadata","meta"];function readProductId(value){if(typeof value!=="string"||value.length===0)return null;if(/^[0-9]{6,}$/.test(value))return value;var match=value.match(/(?:product(?:_|-)?id|source(?:_|-)?entity(?:_|-)?id)["'=:\s]+([0-9]{6,})/i);return match?match[1]:null}function extractProductId(start){for(var node=start;node&&node!==document.body;node=node.parentElement){for(var i=0;i<ATTR_NAMES.length;i++){var attrValue=node.getAttribute&&node.getAttribute(ATTR_NAMES[i]);var attrProductId=readProductId(attrValue);if(attrProductId)return attrProductId}var dataset=node.dataset||null;if(dataset){for(var j=0;j<DATASET_KEYS.length;j++){var dataValue=dataset[DATASET_KEYS[j]];var dataProductId=readProductId(dataValue);if(dataProductId)return dataProductId}}}return null}function isInlineMediaSlotElement(node){return !!(node&&node.getAttribute&&node.getAttribute("data-clippy-inline-media-slot")!==null)}function findInlineMediaSlot(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(isInlineMediaSlotElement(node))return node}return null}function readInlineMediaUrl(node){if(!node)return null;return node.getAttribute&&((node.getAttribute("data-clippy-inline-media-url")||node.getAttribute("data-url")||node.getAttribute("data_url")))||node.href||null}function stripHash(url){return String(url).replace(/#.*$/,"")}function urlsMatch(a,b){if(!a||!b)return false;try{return stripHash(new URL(a,loc).href)===stripHash(new URL(b,loc).href)}catch(_){return stripHash(a)===stripHash(b)}}function isFirstPartyReelUrl(value){try{var url=new URL(value,loc);if(url.protocol!=="https:")return false;var host=url.hostname.toLowerCase();var supported=host==="instagram.com"||host.endsWith(".instagram.com")||host==="facebook.com"||host.endsWith(".facebook.com");return supported&&/\/reels?\//i.test(url.pathname)}catch(_){return false}}function isInlineMediaUrlClick(node,href){var slot=findInlineMediaSlot(node);if(!slot)return false;var slotUrl=readInlineMediaUrl(slot);if(slotUrl)return urlsMatch(href,slotUrl);return isFirstPartyReelUrl(href)}function findDataHref(start){for(var node=start;node&&node!==document.body;node=node.parentElement){if(node.getAttribute){var href=node.getAttribute("data-href")||node.getAttribute("data-url");if(href)return{href:href,node:node}}}return null}var nativeOpen=window.open;window.open=function(url){if(parent!==window&&typeof url==="string"&&/^https?:\/\//.test(url)){parent.postMessage({type:"ecto:usercontent-link-click",href:url},"*");return null}return nativeOpen?nativeOpen.apply(window,arguments):null};document.addEventListener("click",function(e){var target=e.target instanceof Element?e.target:null;if(!target)return;if(parent===window)return;var a=target.closest?target.closest("a[href]"):null;if(a&&a.href&&/^https?:\/\//.test(a.href)&&a.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(a,a.href))return;var productId=extractProductId(target)||extractProductId(a);if(productId){e.preventDefault();parent.postMessage({type:"ecto-artifact-link-click",productId:productId},"*");return}e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:a.href},"*");return}var dataHref=findDataHref(target);if(dataHref&&/^https?:\/\//.test(dataHref.href)&&dataHref.href.replace(/#.*$/,"")!==loc){if(isInlineMediaUrlClick(dataHref.node,dataHref.href))return;e.preventDefault();parent.postMessage({type:"ecto:usercontent-link-click",href:dataHref.href},"*")}},true)})();</script><script>(function(){var FOCUS_TYPE="ecto:artifact-focus-request";var CLOSE_TYPE="ecto:artifact-close-request";function focusArtifactDocument(){var body=document.body;if(!body)return;try{window.focus();}catch(e){}if(!body.hasAttribute("tabindex"))body.setAttribute("tabindex","-1");try{body.focus({preventScroll:true});}catch(e){try{body.focus();}catch(e2){}}}window.addEventListener("message",function(event){if(event.source!==window.parent)return;var data=event.data;if(!data||typeof data!=="object"||data.type!==FOCUS_TYPE)return;if(document.readyState==="loading"){document.addEventListener("DOMContentLoaded",focusArtifactDocument,{once:true});return;}focusArtifactDocument();});window.addEventListener("keydown",function(event){if(event.key!=="Escape")return;window.setTimeout(function(){if(event.defaultPrevented)return;window.parent.postMessage({type:CLOSE_TYPE},"*");},0);});})();</script></body></html>
+</body></html>
