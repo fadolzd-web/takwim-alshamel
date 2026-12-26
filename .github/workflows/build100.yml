@@ -1,0 +1,549 @@
+name: Build RELEASE - FINAL SIGNED
+on: [push]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Prepare www - KEEP ALL FILES
+        run: |
+          rm -rf android
+          mkdir -p www
+          for f in *; do
+            if [ "$f" = "android" ] || [ "$f" = ".github" ] || [ "$f" = "node_modules" ] || [ "$f" = "www" ] || [ "$f" = ".git" ]; then continue; fi
+            cp -r "$f" www/ 2>/dev/null || true
+          done
+          ls -la www/ | head -30
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - uses: actions/setup-java@v4
+        with:
+          java-version: 21
+          distribution: temurin
+      - name: Setup Android SDK (use preinstalled SDK)
+        run: |
+          SDK_ROOT="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER="$(ls -d "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager | sort -V | tail -n 1)"
+          echo "Using $SDKMANAGER"
+          yes | "$SDKMANAGER" --licenses > /dev/null || true
+          "$SDKMANAGER" "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+      - name: Install
+        run: |
+          npm install || true
+          npm install @capacitor/local-notifications@^6.0.0 @capacitor/geolocation@^6.0.0 @capacitor/background-fetch || true
+          pip install Pillow -q
+      - name: Add android
+        run: |
+          npx cap add android
+          npx cap sync android
+      - name: Target API 36
+        run: |
+          sed -i -E 's/compileSdkVersion = [0-9]+/compileSdkVersion = 36/' android/variables.gradle
+          sed -i -E 's/targetSdkVersion = [0-9]+/targetSdkVersion = 36/' android/variables.gradle
+          sed -i -E 's/minSdkVersion = [0-9]+/minSdkVersion = 24/' android/variables.gradle
+          grep -E 'compileSdkVersion|targetSdkVersion|minSdkVersion' android/variables.gradle
+      - name: Version
+        run: |
+          python3 << 'PY'
+          import re
+          MINOR=1
+          code=10+MINOR
+          name="1."+str(MINOR)
+          p="android/app/build.gradle"
+          c=open(p,encoding="utf-8").read()
+          c,n1=re.subn(r"versionCode\s+\d+","versionCode "+str(code),c,count=1)
+          c,n2=re.subn(r'versionName\s+"[^"]*"','versionName "'+name+'"',c,count=1)
+          assert n1==1 and n2==1,(n1,n2)
+          open(p,"w",encoding="utf-8").write(c)
+          print("versionCode",code,"versionName",name)
+          PY
+      - name: Play In-App Update dependency
+        run: |
+          python3 << 'PY'
+          p="android/app/build.gradle"
+          c=open(p,encoding="utf-8").read()
+          dep='    implementation "com.google.android.play:app-update:2.1.0"\n'
+          if "com.google.android.play:app-update" not in c:
+              i=c.rfind("dependencies {")
+              assert i>=0
+              j=c.find("\n",i)+1
+              c=c[:j]+dep+c[j:]
+              open(p,"w",encoding="utf-8").write(c)
+          print("play update dependency ok")
+          PY
+      - name: Permissions + App Name
+        run: |
+          python3 << 'PY'
+          import os
+          mf="android/app/src/main/AndroidManifest.xml"
+          c=open(mf,"r",encoding="utf-8").read()
+          lines=[]
+          for l in c.splitlines():
+              if any(x in l for x in ["ACCESS_FINE_LOCATION","ACCESS_COARSE_LOCATION","ACCESS_BACKGROUND_LOCATION","POST_NOTIFICATIONS","SCHEDULE_EXACT_ALARM","USE_EXACT_ALARM","RECEIVE_BOOT_COMPLETED","WAKE_LOCK","VIBRATE","FOREGROUND_SERVICE"]):
+                  continue
+              lines.append(l)
+          c="\n".join(lines)
+          perms='''
+              <uses-permission android:name="android.permission.INTERNET" />
+              <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+              <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+              <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+              <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
+              <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+              <uses-permission android:name="android.permission.VIBRATE" />
+              <uses-feature android:name="android.hardware.location.gps" android:required="false" />
+              <uses-feature android:name="android.hardware.sensor.compass" android:required="false" />
+          '''
+          c=c.replace('android:label="@string/app_name"','android:label="الباقيات الصالحات"')
+          if 'android:label="الباقيات الصالحات"' not in c:
+              c=c.replace('<application', '<application android:label="الباقيات الصالحات"')
+          c=c.replace("<application",perms+"\n    <application")
+          open(mf,"w",encoding="utf-8").write(c)
+          print("manifest patched")
+          sp="android/app/src/main/res/values/strings.xml"
+          if os.path.exists(sp):
+              s=open(sp,"r",encoding="utf-8").read()
+              s=s.replace(">App<",">الباقيات الصالحات<").replace(">app<",">الباقيات الصالحات<")
+              if "الباقيات الصالحات" not in s:
+                  s=s.replace("<string name=\"app_name\">","<string name=\"app_name\">الباقيات الصالحات</string><string name=\"old\">")
+              open(sp,"w",encoding="utf-8").write(s)
+          os.makedirs("android/app/src/main/res/raw", exist_ok=True)
+          if os.path.exists("beep.wav"):
+              import shutil; shutil.copy("beep.wav","android/app/src/main/res/raw/beep.wav")
+          elif os.path.exists("www/beep.wav"):
+              import shutil; shutil.copy("www/beep.wav","android/app/src/main/res/raw/beep.wav")
+          PY
+      - name: Icon + Splash FIX duplicate
+        run: |
+          python3 << 'PY'
+          from PIL import Image
+          import os, glob, shutil
+          icon_path=None
+          for p in ["icon.png","www/icon.png"]:
+              if os.path.exists(p):
+                  icon_path=p
+                  break
+          if not icon_path:
+              print("NO icon.png found!")
+              exit(0)
+          im=Image.open(icon_path).convert("RGBA")
+          v26_path="android/app/src/main/res/mipmap-anydpi-v26"
+          if os.path.exists(v26_path):
+              shutil.rmtree(v26_path)
+          os.makedirs(v26_path, exist_ok=True)
+          adaptive_xml='''<?xml version="1.0" encoding="utf-8"?>
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/ic_launcher_background"/>
+              <foreground android:drawable="@mipmap/ic_launcher_foreground"/>
+          </adaptive-icon>'''
+          open(f"{v26_path}/ic_launcher.xml","w").write(adaptive_xml)
+          open(f"{v26_path}/ic_launcher_round.xml","w").write(adaptive_xml)
+          for dup in glob.glob("android/app/src/main/res/values/ic_launcher_background.xml"):
+              try: os.remove(dup)
+              except: pass
+          for dup in glob.glob("android/app/src/main/res/values/ic_launcher_background.xml*"):
+              try:
+                  if os.path.exists(dup): os.remove(dup)
+              except: pass
+          for vf in glob.glob("android/app/src/main/res/values/*.xml"):
+              if vf.endswith("colors.xml"): continue
+              try:
+                  txt=open(vf,"r",encoding="utf-8").read()
+                  if "ic_launcher_background" in txt and "ic_launcher_foreground" not in txt.lower():
+                      os.remove(vf)
+              except: pass
+          os.makedirs("android/app/src/main/res/values", exist_ok=True)
+          colors_path="android/app/src/main/res/values/colors.xml"
+          if not os.path.exists(colors_path):
+              open(colors_path,"w").write('<resources><color name="ic_launcher_background">#053c29</color></resources>')
+          else:
+              try:
+                  txt=open(colors_path,"r",encoding="utf-8").read()
+                  if "ic_launcher_background" not in txt:
+                      if "</resources>" in txt:
+                          txt=txt.replace("</resources>",'    <color name="ic_launcher_background">#053c29</color>\n</resources>')
+                      else:
+                          txt+='\n<color name="ic_launcher_background">#053c29</color>\n</resources>'
+                      open(colors_path,"w").write(txt)
+              except:
+                  open(colors_path,"w").write('<resources><color name="ic_launcher_background">#053c29</color></resources>')
+          sizes={"mipmap-mdpi":48,"mipmap-hdpi":72,"mipmap-xhdpi":96,"mipmap-xxhdpi":144,"mipmap-xxxhdpi":192}
+          for folder,size in sizes.items():
+              p=f"android/app/src/main/res/{folder}"
+              os.makedirs(p,exist_ok=True)
+              im.resize((size,size), Image.LANCZOS).save(f"{p}/ic_launcher.png","PNG")
+              im.resize((size,size), Image.LANCZOS).save(f"{p}/ic_launcher_round.png","PNG")
+              fg_size=int(size*2.25)
+              fg=Image.new("RGBA",(fg_size,fg_size),(0,0,0,0))
+              inner=int(fg_size*0.65)
+              inner_im=im.resize((inner,inner), Image.LANCZOS)
+              fg.paste(inner_im, ((fg_size-inner)//2,(fg_size-inner)//2), inner_im)
+              fg.save(f"{p}/ic_launcher_foreground.png","PNG")
+          bg_color=(5,60,41)
+          splash_w, splash_h = 1080, 1920
+          splash=Image.new("RGB", (splash_w, splash_h), bg_color)
+          icon_size=600
+          icon_resized=im.resize((icon_size,icon_size), Image.LANCZOS)
+          x=(splash_w-icon_size)//2
+          y=(splash_h-icon_size)//2
+          splash_rgba=splash.convert("RGBA")
+          splash_rgba.paste(icon_resized, (x,y), icon_resized)
+          splash=splash_rgba.convert("RGB")
+          splash_targets=set()
+          for d in ["drawable", "drawable-port", "drawable-land"]:
+              p=f"android/app/src/main/res/{d}"
+              os.makedirs(p,exist_ok=True)
+              splash_targets.add(f"{p}/splash.png")
+          for existing in glob.glob("android/app/src/main/res/drawable*/splash.png"):
+              splash_targets.add(existing)
+          for target in sorted(splash_targets):
+              splash.save(target,"PNG")
+          print("splash written to:", sorted(splash_targets))
+          notif_sizes={"drawable-mdpi":24,"drawable-hdpi":36,"drawable-xhdpi":48,"drawable-xxhdpi":72,"drawable-xxxhdpi":96}
+          alpha=im.getchannel("A")
+          bbox=alpha.getbbox()
+          if bbox:
+              alpha=alpha.crop(bbox)
+          for folder,size in notif_sizes.items():
+              p=f"android/app/src/main/res/{folder}"
+              os.makedirs(p,exist_ok=True)
+              canvas=Image.new("RGBA",(size,size),(0,0,0,0))
+              inner=int(size*0.92)
+              a=alpha.copy()
+              a.thumbnail((inner,inner),Image.LANCZOS)
+              white=Image.new("RGBA",a.size,(255,255,255,255))
+              white.putalpha(a)
+              canvas.paste(white,((size-a.width)//2,(size-a.height)//2),white)
+              canvas.save(f"{p}/ic_stat_baqiyat.png","PNG")
+              canvas.save(f"{p}/ic_stat_icon_config_sample.png","PNG")
+          v31="android/app/src/main/res/values-v31"
+          os.makedirs(v31,exist_ok=True)
+          open(f"{v31}/styles.xml","w").write("""<?xml version="1.0" encoding="utf-8"?>
+          <resources>
+              <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
+                  <item name="android:windowSplashScreenBackground">#053c29</item>
+                  <item name="android:windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+                  <item name="android:windowSplashScreenAnimationDuration">0</item>
+                  <item name="android:windowBackground">#053c29</item>
+                  <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
+              </style>
+          </resources>
+          """)
+          PY
+      - name: MainActivity - QIBLA SENSORS MERGED - declination tilt accuracy GPS bridge
+        run: |
+          mkdir -p android/app/src/main/java/com/fadol/albaqiyatalsalihat
+          cat > android/app/src/main/java/com/fadol/albaqiyatalsalihat/MainActivity.java <<'JAVA'
+          package com.fadol.albaqiyatalsalihat;
+          import android.content.Context;
+          import android.content.Intent;
+          import android.hardware.GeomagneticField;
+          import android.hardware.Sensor;
+          import android.hardware.SensorEvent;
+          import android.hardware.SensorEventListener;
+          import android.hardware.SensorManager;
+          import android.view.Surface;
+          import android.location.Location;
+          import android.location.LocationManager;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import com.getcapacitor.BridgeActivity;
+          import com.google.android.play.core.appupdate.AppUpdateInfo;
+          import com.google.android.play.core.appupdate.AppUpdateManager;
+          import com.google.android.play.core.appupdate.AppUpdateManagerFactory;
+          import com.google.android.play.core.appupdate.AppUpdateOptions;
+          import com.google.android.play.core.install.InstallStateUpdatedListener;
+          import com.google.android.play.core.install.model.AppUpdateType;
+          import com.google.android.play.core.install.model.InstallStatus;
+          import com.google.android.play.core.install.model.UpdateAvailability;
+          import android.Manifest;
+          import android.content.pm.PackageManager;
+          import android.webkit.GeolocationPermissions;
+          import android.webkit.WebChromeClient;
+          import android.webkit.PermissionRequest;
+          import android.webkit.WebView;
+          import androidx.core.app.ActivityCompat;
+          import androidx.core.content.ContextCompat;
+          public class MainActivity extends BridgeActivity implements SensorEventListener {
+           private static final int LOC_PERM_CODE = 1001;
+           private GeolocationPermissions.Callback pendingGeoCallback;
+           private String pendingGeoOrigin;
+           private SensorManager sm;
+           private Sensor s;
+           private Sensor magSensor;
+           private Sensor accSensor;
+           private float[] accVals=new float[3];
+           private float[] magVals=new float[3];
+           private boolean hasAccVals=false;
+           private boolean hasMagVals=false;
+           private long lastMag=0;
+           private float magMin=100000; private float magMax=-100000; private long magWindowStart=0;
+           private float[] rm=new float[9];
+           private float[] rm2=new float[9];
+           private float smoothAz=Float.NaN;
+           private float[] o=new float[3];
+           private long last=0;
+           private double curLat=Double.NaN;
+           private double curLon=Double.NaN;
+           private float curAlt=0;
+           private LocationManager lm;
+           private int magAcc=-1;
+           private int rotAcc=-1;
+           private Sensor proxSensor;
+           private boolean proxWanted=false;
+           public class QiblaLocationBridge {
+             @JavascriptInterface public void setLocation(double lat,double lon,double alt){
+               curLat=lat; curLon=lon; curAlt=(float)alt;
+             }
+             @JavascriptInterface public boolean isGpsEnabled(){ try{ if(lm==null) return false; return lm.isProviderEnabled(LocationManager.GPS_PROVIDER); }catch(Exception e){ return false; } }
+             @JavascriptInterface public void openLocationSettings(){ try{ Intent i=new Intent(android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS); i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); }catch(Exception e){} }
+           }
+           public class ShareBridge {
+             @JavascriptInterface public void share(String title,String text){
+               try{ Intent i=new Intent(Intent.ACTION_SEND); i.setType("text/plain"); i.putExtra(Intent.EXTRA_SUBJECT,title); i.putExtra(Intent.EXTRA_TEXT,text); startActivity(Intent.createChooser(i,title)); }catch(Exception e){}
+             }
+           }
+           public class ProximityBridge {
+             @JavascriptInterface public boolean isAvailable(){ return proxSensor!=null; }
+             @JavascriptInterface public float getMaxRange(){ return proxSensor!=null?proxSensor.getMaximumRange():-1; }
+             @JavascriptInterface public String getName(){ return proxSensor!=null?proxSensor.getName():""; }
+             @JavascriptInterface public void start(){ proxWanted=true; if(proxSensor!=null&&sm!=null) sm.registerListener(MainActivity.this,proxSensor,SensorManager.SENSOR_DELAY_UI); }
+             @JavascriptInterface public void stop(){ proxWanted=false; if(proxSensor!=null&&sm!=null) sm.unregisterListener(MainActivity.this,proxSensor); }
+           }
+           private AppUpdateManager updateManager;
+           private AppUpdateInfo pendingUpdateInfo;
+           private InstallStateUpdatedListener updateListener;
+           private void ensureUpdateManager(){
+             if(updateManager!=null) return;
+             updateManager=AppUpdateManagerFactory.create(MainActivity.this);
+             updateListener=state->{
+               if(state.installStatus()==InstallStatus.DOWNLOADED) notifyUpdateDownloaded();
+               else if(state.installStatus()==InstallStatus.FAILED) notifyUpdateError("فشل تنزيل التحديث. حاول مرة أخرى.");
+             };
+             updateManager.registerListener(updateListener);
+           }
+           private void evalUpdateJs(String js){
+             runOnUiThread(()->{ try{ if(bridge!=null&&bridge.getWebView()!=null) bridge.getWebView().evaluateJavascript(js,null); }catch(Exception ignored){} });
+           }
+           private void notifyUpdateAvailable(){ evalUpdateJs("javascript:try{window.__taqUpdateAvailable&&window.__taqUpdateAvailable()}catch(e){}"); }
+           private void notifyUpdateDownloaded(){ evalUpdateJs("javascript:try{window.__taqUpdateDownloaded&&window.__taqUpdateDownloaded()}catch(e){}"); }
+           private void notifyUpdateStarted(){ evalUpdateJs("javascript:try{window.__taqUpdateStarted&&window.__taqUpdateStarted()}catch(e){}"); }
+           private void notifyUpdateError(String msg){ evalUpdateJs("javascript:try{window.__taqUpdateError&&window.__taqUpdateError('"+msg+"')}catch(e){}"); }
+           public class UpdateBridge {
+             @JavascriptInterface public void check(){
+               runOnUiThread(()->{ try{
+                 ensureUpdateManager();
+                 updateManager.getAppUpdateInfo().addOnSuccessListener(info->{
+                   if(info.installStatus()==InstallStatus.DOWNLOADED){
+                     notifyUpdateDownloaded();
+                   } else if(info.updateAvailability()==UpdateAvailability.UPDATE_AVAILABLE&&info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)){
+                     pendingUpdateInfo=info;
+                     notifyUpdateAvailable();
+                   }
+                 });
+               }catch(Exception ignored){} });
+             }
+             @JavascriptInterface public void startUpdate(){
+               runOnUiThread(()->{ try{
+                 ensureUpdateManager();
+                 if(pendingUpdateInfo!=null){ startFlexibleUpdate(pendingUpdateInfo); return; }
+                 updateManager.getAppUpdateInfo().addOnSuccessListener(info->{
+                   if(info.updateAvailability()==UpdateAvailability.UPDATE_AVAILABLE&&info.isUpdateTypeAllowed(AppUpdateType.FLEXIBLE)){
+                     pendingUpdateInfo=info;
+                     startFlexibleUpdate(info);
+                   } else {
+                     notifyUpdateError("لا يوجد تحديث متاح الآن.");
+                   }
+                 }).addOnFailureListener(e->notifyUpdateError("تعذّر التحقق من التحديث."));
+               }catch(Exception e){ notifyUpdateError("تعذّر بدء التحديث."); } });
+             }
+             private void startFlexibleUpdate(AppUpdateInfo info){
+               try{
+                 updateManager.startUpdateFlowForResult(info,MainActivity.this,AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),2001)
+                   .addOnSuccessListener(result->{
+                     if(result!=null&&result==android.app.Activity.RESULT_OK) notifyUpdateStarted();
+                     else notifyUpdateError("تم إلغاء التحديث.");
+                   })
+                   .addOnFailureListener(e->notifyUpdateError("تعذّر بدء التحديث."));
+               }catch(Exception e){ notifyUpdateError("تعذّر بدء التحديث."); }
+             }
+             @JavascriptInterface public void completeUpdate(){
+               runOnUiThread(()->{ try{
+                 ensureUpdateManager();
+                 updateManager.getAppUpdateInfo().addOnSuccessListener(info->{
+                   if(info.installStatus()==InstallStatus.DOWNLOADED){
+                     updateManager.completeUpdate().addOnFailureListener(e->notifyUpdateError("تعذّر تثبيت التحديث. حدّث من متجر بلاي."));
+                   } else {
+                     notifyUpdateError("التحديث غير جاهز للتثبيت بعد.");
+                   }
+                 }).addOnFailureListener(e->notifyUpdateError("تعذّر التحقق من حالة التحديث."));
+               }catch(Exception e){ notifyUpdateError("تعذّر تثبيت التحديث. حدّث من متجر بلاي."); } });
+             }
+           }
+           private int savedBackground(){
+             try{ return getSharedPreferences("taq",MODE_PRIVATE).getInt("bg",0xFFFDF8E7); }catch(Exception e){ return 0xFFFDF8E7; }
+           }
+           private void applyBackground(int color){
+             try{ getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(color)); }catch(Exception ignored){}
+             try{ if(bridge!=null&&bridge.getWebView()!=null) bridge.getWebView().setBackgroundColor(color); }catch(Exception ignored){}
+           }
+           public class BarsBridge{
+             @JavascriptInterface public void setLight(final boolean light){
+               runOnUiThread(()->{ try{ if(android.os.Build.VERSION.SDK_INT>=30){ android.view.WindowInsetsController c=getWindow().getInsetsController(); if(c!=null){ int m=android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS; c.setSystemBarsAppearance(light?m:0,m); } } }catch(Exception ignored){} });
+             }
+             @JavascriptInterface public void setBackground(final String hex){
+               runOnUiThread(()->{ try{ int color=android.graphics.Color.parseColor(hex); getSharedPreferences("taq",MODE_PRIVATE).edit().putInt("bg",color).apply(); applyBackground(color); }catch(Exception ignored){} });
+             }
+           }
+           private void setupLocationBridge(){
+             try{ if(bridge!=null&&bridge.getWebView()!=null){ try{ bridge.getWebView().removeJavascriptInterface("QiblaLocation"); }catch(Exception ignored){} bridge.getWebView().addJavascriptInterface(new QiblaLocationBridge(),"QiblaLocation"); bridge.getWebView().addJavascriptInterface(new ShareBridge(),"AndroidShare"); bridge.getWebView().addJavascriptInterface(new ProximityBridge(),"TaqProximity"); bridge.getWebView().removeJavascriptInterface("AndroidUpdate"); bridge.getWebView().addJavascriptInterface(new UpdateBridge(),"AndroidUpdate"); bridge.getWebView().removeJavascriptInterface("AndroidBars"); bridge.getWebView().addJavascriptInterface(new BarsBridge(),"AndroidBars"); } }catch(Exception ignored){}
+           }
+           @Override public void onCreate(Bundle b){
+             super.onCreate(b);
+             getWindow().setBackgroundDrawable(new android.graphics.drawable.ColorDrawable(savedBackground()));
+             try{ if(android.os.Build.VERSION.SDK_INT>=30){ android.view.WindowInsetsController c=getWindow().getInsetsController(); if(c!=null) c.setSystemBarsAppearance(android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS, android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS|android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS); } }catch(Exception ignored){}
+             try{
+               WebView w = (WebView) this.bridge.getWebView();
+               w.setBackgroundColor(savedBackground());
+               w.getSettings().setGeolocationEnabled(true);
+               w.getSettings().setDomStorageEnabled(true);
+               w.getSettings().setJavaScriptEnabled(true);
+               w.getSettings().setAllowFileAccess(true);
+               w.getSettings().setDatabaseEnabled(true);
+               w.getSettings().setMixedContentMode(android.webkit.WebSettings.MIXED_CONTENT_ALWAYS_ALLOW);
+               w.setWebChromeClient(new WebChromeClient(){
+                 @Override public void onGeolocationPermissionsShowPrompt(String origin, GeolocationPermissions.Callback callback){
+                   if (ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || ContextCompat.checkSelfPermission(MainActivity.this, Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+                     callback.invoke(origin, true, false);
+                   } else {
+                     pendingGeoOrigin = origin;
+                     pendingGeoCallback = callback;
+                     ActivityCompat.requestPermissions(MainActivity.this, new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, LOC_PERM_CODE);
+                   }
+                 }
+               });
+             }catch(Exception ignored){}
+             sm=(SensorManager)getSystemService(Context.SENSOR_SERVICE);
+             lm=(LocationManager)getSystemService(Context.LOCATION_SERVICE);
+             s=sm.getDefaultSensor(Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR); // NO GYRO: mag+acc only, no gyro bias reset after onPause/onResume
+             magSensor=sm.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+             accSensor=sm.getDefaultSensor(Sensor.TYPE_ACCELEROMETER);
+             proxSensor=sm.getDefaultSensor(Sensor.TYPE_PROXIMITY);
+             setupLocationBridge();
+           }
+           @Override public void onResume(){super.onResume();setupLocationBridge();if(s!=null) sm.registerListener(this,s,SensorManager.SENSOR_DELAY_GAME);if(magSensor!=null) sm.registerListener(this,magSensor,SensorManager.SENSOR_DELAY_GAME);if(accSensor!=null) sm.registerListener(this,accSensor,SensorManager.SENSOR_DELAY_GAME);if(proxWanted&&proxSensor!=null) sm.registerListener(this,proxSensor,SensorManager.SENSOR_DELAY_UI);}
+           @Override public void onPause(){super.onPause();sm.unregisterListener(this);}
+
+           @Override public void onSensorChanged(SensorEvent e){
+             int _type=e.sensor.getType();
+             if(_type==Sensor.TYPE_PROXIMITY){ final float pv=e.values[0]; final float pm=proxSensor!=null?proxSensor.getMaximumRange():pv; final boolean pn=pv<pm; runOnUiThread(()->{ if(bridge!=null&&bridge.getWebView()!=null){ String js="javascript:try{window.onNativeProximity("+pv+","+pm+","+pn+")}catch(e){}"; bridge.getWebView().evaluateJavascript(js,null); } }); return; }
+             if(_type==Sensor.TYPE_MAGNETIC_FIELD){ System.arraycopy(e.values,0,magVals,0,Math.min(3,e.values.length)); hasMagVals=true; long nowMag=System.currentTimeMillis(); if(nowMag-lastMag<200){ if(s==null) tryFusion(); return; } lastMag=nowMag; float mx=e.values[0]; float my=e.values[1]; float mz=e.values[2]; float mag=(float)Math.sqrt(mx*mx+my*my+mz*mz); if(magWindowStart==0){magMin=mag;magMax=mag;magWindowStart=nowMag;}else if(nowMag-magWindowStart>15000){magMin+=(mag-magMin)*0.2f;magMax+=(mag-magMax)*0.2f;magWindowStart=nowMag;if(mag<magMin)magMin=mag;if(mag>magMax)magMax=mag;}else{if(mag<magMin)magMin=mag;if(mag>magMax)magMax=mag;} float magRange=magMax-magMin; final float fm=mag; final float fr=magRange; runOnUiThread(()->{ if(bridge!=null&&bridge.getWebView()!=null){ String js="javascript:try{window.onNativeMagneticField("+fm+","+fr+")}catch(e){}"; bridge.getWebView().evaluateJavascript(js,null); } }); if(s==null) tryFusion(); return; }
+             if(_type==Sensor.TYPE_ACCELEROMETER){ System.arraycopy(e.values,0,accVals,0,Math.min(3,e.values.length)); hasAccVals=true; if(s==null) tryFusion(); return; }
+             if(_type!=Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR) return;
+             long now=System.currentTimeMillis();
+             if(now-last<50) return;
+             last=now;
+             SensorManager.getRotationMatrixFromVector(rm,e.values);
+             try{ int rot=getWindowManager().getDefaultDisplay().getRotation(); if(rot==Surface.ROTATION_0){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_X,SensorManager.AXIS_Y,rm2); } else if(rot==Surface.ROTATION_90){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_Y,SensorManager.AXIS_MINUS_X,rm2); } else if(rot==Surface.ROTATION_180){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_MINUS_X,SensorManager.AXIS_MINUS_Y,rm2); } else if(rot==Surface.ROTATION_270){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_MINUS_Y,SensorManager.AXIS_X,rm2); } else { System.arraycopy(rm,0,rm2,0,9); } }catch(Exception ignored){ System.arraycopy(rm,0,rm2,0,9); }
+             SensorManager.getOrientation(rm2,o);
+             float az=(float)Math.toDegrees(o[0]);
+             float tilt=(float)Math.toDegrees(Math.acos(Math.max(-1.0f,Math.min(1.0f,rm2[8]))));
+             emitAzimuth(az,tilt);
+           }
+           private void tryFusion(){
+             if(!hasAccVals||!hasMagVals) return;
+             long now=System.currentTimeMillis();
+             if(now-last<50) return;
+             if(!SensorManager.getRotationMatrix(rm,null,accVals,magVals)) return;
+             last=now;
+             try{ int rot=getWindowManager().getDefaultDisplay().getRotation(); if(rot==Surface.ROTATION_0){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_X,SensorManager.AXIS_Y,rm2); } else if(rot==Surface.ROTATION_90){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_Y,SensorManager.AXIS_MINUS_X,rm2); } else if(rot==Surface.ROTATION_180){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_MINUS_X,SensorManager.AXIS_MINUS_Y,rm2); } else if(rot==Surface.ROTATION_270){ SensorManager.remapCoordinateSystem(rm,SensorManager.AXIS_MINUS_Y,SensorManager.AXIS_X,rm2); } else { System.arraycopy(rm,0,rm2,0,9); } }catch(Exception ignored){ System.arraycopy(rm,0,rm2,0,9); }
+             SensorManager.getOrientation(rm2,o);
+             float az=(float)Math.toDegrees(o[0]);
+             float tilt=(float)Math.toDegrees(Math.acos(Math.max(-1.0f,Math.min(1.0f,rm2[8]))));
+             emitAzimuth(az,tilt);
+           }
+           private void emitAzimuth(float azRaw,float tiltRaw){
+             float tiltDeg=tiltRaw; if(tiltDeg>90) tiltDeg=90;
+             float az=(azRaw+360)%360;
+             smoothAz=az;
+             float decl=0;
+             float expMag=0;
+             boolean hasDecl=false;
+             boolean hasExp=false;
+             try{
+               double lat=curLat, lon=curLon; float alt=curAlt;
+               if(Double.isNaN(lat) && lm!=null){
+                 try{ Location lastLoc=null; try{ lastLoc=lm.getLastKnownLocation(LocationManager.GPS_PROVIDER); }catch(SecurityException se){} if(lastLoc!=null){ lat=lastLoc.getLatitude(); lon=lastLoc.getLongitude(); alt=(float)lastLoc.getAltitude(); curLat=lat; curLon=lon; curAlt=alt; } }catch(Exception ignored){}
+               }
+               if(!Double.isNaN(lat) && !Double.isNaN(lon)){
+                 GeomagneticField gf=new GeomagneticField((float)lat,(float)lon,alt,System.currentTimeMillis());
+                 decl=gf.getDeclination();
+                 expMag=gf.getFieldStrength()/1000.0f;
+                 hasDecl=true;
+                 hasExp=true;
+               }
+             }catch(Exception ignored){}
+             final float a=az; final float d=decl; final boolean hd=hasDecl; final float tt=tiltDeg; final float em=expMag; final boolean he=hasExp; final int accToSend=(magAcc!=-1)?magAcc:((rotAcc!=-1)?rotAcc:1);
+             runOnUiThread(()->{
+               if(bridge!=null&&bridge.getWebView()!=null){
+                 String js="javascript:try{window.onNativeAzimuth("+a+","+(hd?String.valueOf(d):"NaN")+","+String.valueOf(tt)+","+(he?String.valueOf(em):"NaN")+","+accToSend+")}catch(e){}";
+                 bridge.getWebView().evaluateJavascript(js,null);
+               }
+             });
+           }
+           @Override public void onAccuracyChanged(Sensor sens,int acc){ int t=sens.getType(); if(t==Sensor.TYPE_MAGNETIC_FIELD){ magAcc=acc; } else if(t==Sensor.TYPE_GEOMAGNETIC_ROTATION_VECTOR){ rotAcc=acc; if(magAcc!=-1) return; } else { return; } final int a=(magAcc!=-1)?magAcc:rotAcc; runOnUiThread(()->{ if(bridge!=null&&bridge.getWebView()!=null){ String js="javascript:try{window.onNativeAccuracy("+a+")}catch(e){}"; bridge.getWebView().evaluateJavascript(js,null); } }); }
+           @Override public void onRequestPermissionsResult(int requestCode, String[] permissions, int[] grantResults) {
+             super.onRequestPermissionsResult(requestCode, permissions, grantResults);
+             if (requestCode == LOC_PERM_CODE) {
+               boolean granted = false;
+               for (int r : grantResults) { if (r == PackageManager.PERMISSION_GRANTED) granted = true; }
+               if (pendingGeoCallback != null) {
+                 pendingGeoCallback.invoke(pendingGeoOrigin, granted, false);
+                 pendingGeoCallback = null;
+                 pendingGeoOrigin = null;
+               }
+             }
+           }
+          }
+          JAVA
+      - name: Decode keystore from secrets
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$KEY_ALIAS" ] || [ -z "$KEY_PASSWORD" ]; then
+            echo "ERROR: signing secrets missing"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/release.keystore
+          keytool -list -keystore android/app/release.keystore -storepass "$KEYSTORE_PASSWORD" -alias "$KEY_ALIAS" > /dev/null
+          echo "keystore ok, alias: $KEY_ALIAS"
+          echo "KEYSTORE_PASSWORD=$KEYSTORE_PASSWORD" >> $GITHUB_ENV
+          echo "KEY_ALIAS=$KEY_ALIAS" >> $GITHUB_ENV
+          echo "KEY_PASSWORD=$KEY_PASSWORD" >> $GITHUB_ENV
+      - name: Build SIGNED RELEASE
+        run: |
+          cd android
+          chmod +x gradlew
+          STORE_PASS=$KEYSTORE_PASSWORD
+          ALIAS=$KEY_ALIAS
+          KEY_PASS=$KEY_PASSWORD
+          ./gradlew assembleRelease -Pandroid.injected.signing.store.file=$PWD/app/release.keystore -Pandroid.injected.signing.store.password=$STORE_PASS -Pandroid.injected.signing.key.alias=$ALIAS -Pandroid.injected.signing.key.password=$KEY_PASS
+          ls -lh app/build/outputs/apk/release/
+          ./gradlew bundleRelease -Pandroid.injected.signing.store.file=$PWD/app/release.keystore -Pandroid.injected.signing.store.password=$STORE_PASS -Pandroid.injected.signing.key.alias=$ALIAS -Pandroid.injected.signing.key.password=$KEY_PASS || true
+          ls -lh app/build/outputs/bundle/release/ || true
+      - name: Upload SIGNED APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: albaqiyatalsalihat-SIGNED-APK
+          path: android/app/build/outputs/apk/release/*.apk
+      - name: Upload AAB
+        uses: actions/upload-artifact@v4
+        with:
+          name: albaqiyatalsalihat-AAB
+          path: android/app/build/outputs/bundle/release/*.aab
+          if-no-files-found: warn
