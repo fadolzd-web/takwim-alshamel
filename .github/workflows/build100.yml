@@ -361,12 +361,9 @@ jobs:
              }
              private void startFlexibleUpdate(AppUpdateInfo info){
                try{
-                 updateManager.startUpdateFlowForResult(info,MainActivity.this,AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),2001)
-                   .addOnSuccessListener(result->{
-                     if(result!=null&&result==android.app.Activity.RESULT_OK) notifyUpdateStarted();
-                     else notifyUpdateError("تم إلغاء التحديث.");
-                   })
-                   .addOnFailureListener(e->notifyUpdateError("تعذّر بدء التحديث."));
+                 boolean started=updateManager.startUpdateFlowForResult(info,MainActivity.this,AppUpdateOptions.newBuilder(AppUpdateType.FLEXIBLE).build(),2001);
+                 if(started) notifyUpdateStarted();
+                 else notifyUpdateError("تعذّر بدء التحديث.");
                }catch(Exception e){ notifyUpdateError("تعذّر بدء التحديث."); }
              }
              @JavascriptInterface public void completeUpdate(){
