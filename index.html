@@ -20225,7 +20225,7 @@ function makeImage(W,H){
  x.font='900 44px sans-serif';x.fillText('الباقيات الصالحات',W/2,H-130);
  c.toBlob(function(blob){
   if(!blob)return;
-  var name=(mode==='a'?'ayat':'hadith')+'-'+W+'x'+H+'.png';
+  var name=(mode==='a'?'ayat':'hadith')+'-'+W+'x'+H+'-'+Date.now()+'.png';
   if(window.Capacitor&&window.Capacitor.isNativePlatform&&window.Capacitor.isNativePlatform()){
    var rd=new FileReader();rd.onload=function(){try{
     var b64=String(rd.result).split(',')[1];
